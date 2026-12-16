@@ -18,3 +18,7 @@ htmlcov/
 # recorded LLM traffic and run artifacts
 recordings/
 runs/
+
+# tanglefuzz outputs
+.tanglefuzz/
+runs/
