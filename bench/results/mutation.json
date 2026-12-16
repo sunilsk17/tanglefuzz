@@ -1,0 +1,6656 @@
+{
+ "config": {
+  "seeds": 3,
+  "schedules": 50,
+  "dpor_schedules": 200,
+  "outcome": true
+ },
+ "operators": {
+  "RemoveLock": "remove an `async with lock:` / `with lock:` block, keeping its body",
+  "RemoveLockAndTxn": "remove a lock and the `tf.transaction` blocks inside it (the checkers lose the transaction boundaries)",
+  "SplitRMW": "insert a scheduling point between a read of shared state and a later write (split an atomic check-then-act or read-modify-write)",
+  "AliasState": "collapse per-key state or a per-instance object onto one shared one (f\"n:{name}\" -> \"n:\", d[k] -> d[first key], two f() -> one f())",
+  "Parallelize": "turn two sequential awaits, or a loop of awaits, into `asyncio.gather`",
+  "DropGuard": "drop an idempotency, dedup or re-check guard: `if <shared or membership test>: return` is removed, `if x not in seen: <act>` becomes `<act>`",
+  "ReorderCommitPersist": "move an effect (tool commit, result write) after the persist or done-signal statements that follow it",
+  "DropShield": "drop cancellation protection: `asyncio.shield(x)` -> `x`, `shield=True` -> off",
+  "DropReducer": "drop a state-channel reducer: `Annotated[T, reducer]` -> `T`",
+  "DropTransaction": "control: drop a `tf.transaction` block (instrumentation only)"
+ },
+ "seconds": 36.747172027999994,
+ "twins": {
+  "core-lost-update": {
+   "framework": "core",
+   "twin": "bench.programs.core:lost_update_twin",
+   "mutants": 3,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "DropTransaction": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-read-skew": {
+   "framework": "core",
+   "twin": "bench.programs.core:read_skew_twin",
+   "mutants": 12,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 2,
+    "RemoveLockAndTxn": 2,
+    "SplitRMW": 3,
+    "Parallelize": 3,
+    "DropTransaction": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-write-skew": {
+   "framework": "core",
+   "twin": "bench.programs.core:write_skew_twin",
+   "mutants": 3,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "DropTransaction": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-refund-before-cancel": {
+   "framework": "core",
+   "twin": "bench.programs.core:refund_before_cancel_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "Parallelize": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-retry-double-charge": {
+   "framework": "core",
+   "twin": "bench.programs.core:retry_double_charge_twin",
+   "mutants": 3,
+   "skipped": null,
+   "operators": {
+    "DropGuard": 1,
+    "ReorderCommitPersist": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-handoff-race": {
+   "framework": "core",
+   "twin": "bench.programs.core:handoff_race_twin",
+   "mutants": 4,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "SplitRMW": 1,
+    "DropTransaction": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-resume-duplication": {
+   "framework": "core",
+   "twin": "bench.programs.core:resume_duplication_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "ReorderCommitPersist": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-long-plan-overdraw": {
+   "framework": "core",
+   "twin": "bench.programs.core:long_plan_overdraw_twin",
+   "mutants": 9,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 2,
+    "RemoveLockAndTxn": 2,
+    "SplitRMW": 3,
+    "DropTransaction": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-stale-message-list": {
+   "framework": "core",
+   "twin": "bench.programs.core:stale_message_list_twin",
+   "mutants": 4,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "SplitRMW": 1,
+    "DropTransaction": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-noisy-lost-update": {
+   "framework": "core",
+   "twin": "bench.programs.core:noisy_lost_update_twin",
+   "mutants": 6,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "SplitRMW": 1,
+    "AliasState": 1,
+    "DropTransaction": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-approval-revoked": {
+   "framework": "core",
+   "twin": "bench.programs.core:approval_revoked_twin",
+   "mutants": 14,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 3,
+    "RemoveLockAndTxn": 3,
+    "SplitRMW": 2,
+    "Parallelize": 1,
+    "DropGuard": 1,
+    "DropTransaction": 4
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-cancel-lost-effect": {
+   "framework": "core",
+   "twin": "bench.programs.core:cancel_lost_effect_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "ReorderCommitPersist": 1,
+    "DropShield": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-early-signal-fan-in": {
+   "framework": "core",
+   "twin": "bench.programs.core:early_signal_fan_in_twin",
+   "mutants": 12,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 3,
+    "AliasState": 2,
+    "Parallelize": 1,
+    "ReorderCommitPersist": 1,
+    "DropTransaction": 5
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-duplicate-memory": {
+   "framework": "core",
+   "twin": "bench.programs.core:duplicate_memory_twin",
+   "mutants": 6,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "SplitRMW": 2,
+    "DropGuard": 1,
+    "DropTransaction": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-approval-race": {
+   "framework": "core",
+   "twin": "bench.programs.core:approval_race_twin",
+   "mutants": 7,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 2,
+    "AliasState": 3,
+    "ReorderCommitPersist": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-budget-fan-out": {
+   "framework": "core",
+   "twin": "bench.programs.core:budget_fan_out_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "SplitRMW": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-tenant-transport-leak": {
+   "framework": "core",
+   "twin": "bench.programs.core:shared_transport_leak_twin",
+   "mutants": 0,
+   "skipped": "no operator applies",
+   "operators": {}
+  },
+  "core-session-cache-regression": {
+   "framework": "core",
+   "twin": "bench.programs.core:memory_cache_regression_twin",
+   "mutants": 3,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 3
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "core-cancel-race": {
+   "framework": "core",
+   "twin": "bench.programs.core:cancel_race_twin",
+   "mutants": 5,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 3,
+    "DropGuard": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "lg-toolnode-order": {
+   "framework": "langgraph",
+   "twin": "bench.programs.lg:toolnode_pipeline_twin",
+   "mutants": 0,
+   "skipped": "no operator applies",
+   "operators": {}
+  },
+  "lg-store-counter": {
+   "framework": "langgraph",
+   "twin": "bench.programs.lg:store_parallel_counter_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 1,
+    "AliasState": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "oa-tool-order": {
+   "framework": "openai-agents",
+   "twin": "bench.programs.oa:tool_reordering_twin",
+   "mutants": 0,
+   "skipped": "no operator applies",
+   "operators": {}
+  },
+  "oa-context-lost-update": {
+   "framework": "openai-agents",
+   "twin": "bench.programs.oa:context_lost_update_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "maf-tool-order": {
+   "framework": "agent-framework",
+   "twin": "bench.programs.maf:agent_tool_reordering_twin",
+   "mutants": 0,
+   "skipped": "no operator applies",
+   "operators": {}
+  },
+  "maf-superstep-counter": {
+   "framework": "agent-framework",
+   "twin": "bench.programs.maf:superstep_counter_twin",
+   "mutants": 4,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 1,
+    "AliasState": 2,
+    "ReorderCommitPersist": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "maf-stale-fan-in": {
+   "framework": "agent-framework",
+   "twin": "bench.programs.maf:stale_fan_in_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "AliasState": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "adk-tool-counter": {
+   "framework": "adk",
+   "twin": "tests.adapters.adk_programs:parallel_tool_counter_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "AliasState": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "adk-workflow-join-loop": {
+   "framework": "adk",
+   "twin": "tests.adapters.adk_programs:join_mixes_iterations_twin",
+   "mutants": 0,
+   "skipped": "no operator applies",
+   "operators": {}
+  },
+  "mcp-progress-after-result": {
+   "framework": "mcp",
+   "twin": "tests.adapters.mcp_programs:progress_after_result_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "Parallelize": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mcp-cancel-other-id": {
+   "framework": "mcp",
+   "twin": "tests.adapters.mcp_programs:cancel_hits_other_id_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "Parallelize": 2
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mcp-reused-id-http": {
+   "framework": "mcp",
+   "twin": "tests.adapters.mcp_programs:reused_id_over_http_twin",
+   "mutants": 3,
+   "skipped": null,
+   "operators": {
+    "SplitRMW": 2,
+    "AliasState": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mcp-tool-counter": {
+   "framework": "mcp",
+   "twin": "tests.adapters.mcp_programs:parallel_tool_counter_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "crew-parallel-listeners": {
+   "framework": "crewai",
+   "twin": "bench.programs.crew:parallel_listeners_twin",
+   "mutants": 0,
+   "skipped": "crewai not installed",
+   "operators": {}
+  },
+  "mem0-duplicate-add": {
+   "framework": "mem0",
+   "twin": "tests.adapters.mem0_programs:duplicate_add_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mem0-partial-updates": {
+   "framework": "mem0",
+   "twin": "tests.adapters.mem0_programs:partial_updates_twin",
+   "mutants": 2,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "Parallelize": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mem0-profile-lost-update": {
+   "framework": "mem0",
+   "twin": "tests.adapters.mem0_programs:profile_lost_update_twin",
+   "mutants": 4,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1,
+    "RemoveLockAndTxn": 1,
+    "SplitRMW": 1,
+    "DropTransaction": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  },
+  "mem0-faiss-insert-swap": {
+   "framework": "mem0",
+   "twin": "tests.adapters.mem0_programs:faiss_insert_swap_twin",
+   "mutants": 1,
+   "skipped": null,
+   "operators": {
+    "RemoveLock": 1
+   },
+   "baseline_failing": 0,
+   "baseline_kinds": []
+  }
+ },
+ "mutants": [
+  {
+   "id": "lost_update/RemoveLock/0",
+   "entry": "core-lost-update",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "lost_update_twin.agent",
+   "lineno": 45,
+   "before": "async with lock:\n    with tf.transaction(name):\n        items = await state.get('items')\n        await _think()\n        await state.set('items', items + 1)",
+   "after": "with tf.transaction(name):\n    items = await state.get('items')\n    await _think()\n    await state.set('items', items + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 71,
+     "kinds": {
+      "G-single": 71,
+      "invariant": 71,
+      "outcome-not-serializable": 71
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 14,
+     "failing": 12,
+     "kinds": {
+      "G-single": 12,
+      "invariant": 12,
+      "outcome-not-serializable": 12
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.27191559599998527,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "lost_update/RemoveLockAndTxn/0",
+   "entry": "core-lost-update",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "lost_update_twin.agent",
+   "lineno": 45,
+   "before": "async with lock:\n    with tf.transaction(name):\n        items = await state.get('items')\n        await _think()\n        await state.set('items', items + 1)",
+   "after": "items = await state.get('items')\nawait _think()\nawait state.set('items', items + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 71,
+     "kinds": {
+      "G-single": 71,
+      "invariant": 71,
+      "outcome-not-serializable": 71
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 14,
+     "failing": 12,
+     "kinds": {
+      "G-single": 12,
+      "invariant": 12,
+      "outcome-not-serializable": 12
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.2631671990000086,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "lost_update/DropTransaction/0",
+   "entry": "core-lost-update",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "lost_update_twin.agent",
+   "lineno": 46,
+   "before": "with tf.transaction(name):\n    items = await state.get('items')\n    await _think()\n    await state.set('items', items + 1)",
+   "after": "items = await state.get('items')\nawait _think()\nawait state.set('items', items + 1)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1011974989999942,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/RemoveLock/0",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 91,
+   "before": "async with lock:\n    with tf.transaction('transfer'):\n        checking = await state.get('checking')\n        savings = await state.get('savings')\n        await state.set('checking', checking - 20)\n        await state.set('savings', savings + 20)",
+   "after": "with tf.transaction('transfer'):\n    checking = await state.get('checking')\n    savings = await state.get('savings')\n    await state.set('checking', checking - 20)\n    await state.set('savings', savings + 20)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 38,
+     "kinds": {
+      "G-single": 38,
+      "invariant": 38,
+      "outcome-not-serializable": 38
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 12,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12436257400000272,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "read_skew/RemoveLock/1",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "read_skew_twin.report",
+   "lineno": 99,
+   "before": "async with lock:\n    with tf.transaction('report'):\n        checking = await state.get('checking')\n        await _think()\n        savings = await state.get('savings')\n        seen.append(checking + savings)",
+   "after": "with tf.transaction('report'):\n    checking = await state.get('checking')\n    await _think()\n    savings = await state.get('savings')\n    seen.append(checking + savings)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 38,
+     "kinds": {
+      "G-single": 38,
+      "invariant": 38,
+      "outcome-not-serializable": 38
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 12,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.28116441899999245,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "read_skew/RemoveLockAndTxn/0",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 91,
+   "before": "async with lock:\n    with tf.transaction('transfer'):\n        checking = await state.get('checking')\n        savings = await state.get('savings')\n        await state.set('checking', checking - 20)\n        await state.set('savings', savings + 20)",
+   "after": "checking = await state.get('checking')\nsavings = await state.get('savings')\nawait state.set('checking', checking - 20)\nawait state.set('savings', savings + 20)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 38,
+     "kinds": {
+      "G-single": 38,
+      "invariant": 38,
+      "outcome-not-serializable": 38
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 12,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13549588200001494,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "read_skew/RemoveLockAndTxn/1",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "read_skew_twin.report",
+   "lineno": 99,
+   "before": "async with lock:\n    with tf.transaction('report'):\n        checking = await state.get('checking')\n        await _think()\n        savings = await state.get('savings')\n        seen.append(checking + savings)",
+   "after": "checking = await state.get('checking')\nawait _think()\nsavings = await state.get('savings')\nseen.append(checking + savings)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 38,
+     "kinds": {
+      "G-single": 38,
+      "invariant": 38,
+      "outcome-not-serializable": 38
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 12,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.30338162999998985,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "read_skew/SplitRMW/0",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 93,
+   "before": "checking = await state.get('checking')",
+   "after": "checking = await state.get('checking')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.24527950800001008,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/SplitRMW/1",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 94,
+   "before": "savings = await state.get('savings')",
+   "after": "savings = await state.get('savings')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12916473800001427,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/SplitRMW/2",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "read_skew_twin.report",
+   "lineno": 103,
+   "before": "savings = await state.get('savings')",
+   "after": "savings = await state.get('savings')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.4672261380000009,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/Parallelize/0",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 93,
+   "before": "checking = await state.get('checking')",
+   "after": "checking, savings = await _tf_mut_asyncio.gather(state.get('checking'), state.get('savings'))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14355646900000352,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/Parallelize/1",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 94,
+   "before": "savings = await state.get('savings')",
+   "after": "savings, _ = await _tf_mut_asyncio.gather(state.get('savings'), state.set('checking', checking - 20))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11743724999999472,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/Parallelize/2",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "read_skew_twin.transfer",
+   "lineno": 95,
+   "before": "await state.set('checking', checking - 20)",
+   "after": "await _tf_mut_asyncio.gather(state.set('checking', checking - 20), state.set('savings', savings + 20))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.28855947400001014,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/DropTransaction/0",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "read_skew_twin.transfer",
+   "lineno": 92,
+   "before": "with tf.transaction('transfer'):\n    checking = await state.get('checking')\n    savings = await state.get('savings')\n    await state.set('checking', checking - 20)\n    await state.set('savings', savings + 20)",
+   "after": "checking = await state.get('checking')\nsavings = await state.get('savings')\nawait state.set('checking', checking - 20)\nawait state.set('savings', savings + 20)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.22559082000000785,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "read_skew/DropTransaction/1",
+   "entry": "core-read-skew",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "read_skew_twin.report",
+   "lineno": 100,
+   "before": "with tf.transaction('report'):\n    checking = await state.get('checking')\n    await _think()\n    savings = await state.get('savings')\n    seen.append(checking + savings)",
+   "after": "checking = await state.get('checking')\nawait _think()\nsavings = await state.get('savings')\nseen.append(checking + savings)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12127284100000679,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "write_skew/RemoveLock/0",
+   "entry": "core-write-skew",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "write_skew_twin.agent",
+   "lineno": 136,
+   "before": "async with lock:\n    with tf.transaction(me):\n        if await state.get(other) and await state.get(me):\n            await _think()\n            await state.set(me, False)",
+   "after": "with tf.transaction(me):\n    if await state.get(other) and await state.get(me):\n        await _think()\n        await state.set(me, False)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G2": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 85,
+     "kinds": {
+      "G2": 85,
+      "invariant": 85,
+      "outcome-not-serializable": 85
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 14,
+     "failing": 12,
+     "kinds": {
+      "G2": 12,
+      "invariant": 12,
+      "outcome-not-serializable": 12
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11600441599998135,
+   "kinds": [
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "write_skew/RemoveLockAndTxn/0",
+   "entry": "core-write-skew",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "write_skew_twin.agent",
+   "lineno": 136,
+   "before": "async with lock:\n    with tf.transaction(me):\n        if await state.get(other) and await state.get(me):\n            await _think()\n            await state.set(me, False)",
+   "after": "if await state.get(other) and await state.get(me):\n    await _think()\n    await state.set(me, False)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G2": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 85,
+     "kinds": {
+      "G2": 85,
+      "invariant": 85,
+      "outcome-not-serializable": 85
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 14,
+     "failing": 12,
+     "kinds": {
+      "G2": 12,
+      "invariant": 12,
+      "outcome-not-serializable": 12
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13413122899999053,
+   "kinds": [
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "write_skew/DropTransaction/0",
+   "entry": "core-write-skew",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "write_skew_twin.agent",
+   "lineno": 137,
+   "before": "with tf.transaction(me):\n    if await state.get(other) and await state.get(me):\n        await _think()\n        await state.set(me, False)",
+   "after": "if await state.get(other) and await state.get(me):\n    await _think()\n    await state.set(me, False)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.20146609700000795,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "refund_before_cancel/Parallelize/0",
+   "entry": "core-refund-before-cancel",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "refund_before_cancel_twin",
+   "lineno": 174,
+   "before": "for i, (cid, name) in enumerate(calls):\n    await _tool(env, cid, name, i, effects)",
+   "after": "await _tf_mut_asyncio.gather(*[_tool(env, cid, name, i, effects) for i, (cid, name) in enumerate(calls)])",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 81,
+     "kinds": {
+      "A6-tool-effect-reordering": 81,
+      "invariant": 81
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 1,
+     "kinds": {
+      "A6-tool-effect-reordering": 1,
+      "invariant": 1
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.07885229400000071,
+   "kinds": [
+    "A6-tool-effect-reordering",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "tool-order"
+   ]
+  },
+  {
+   "id": "retry_double_charge/DropGuard/0",
+   "entry": "core-retry-double-charge",
+   "framework": "core",
+   "operator": "DropGuard",
+   "control": false,
+   "function": "_charge",
+   "lineno": 186,
+   "before": "if seen is not None and 'pay-1' in seen:\n    return 'already charged'",
+   "after": "pass",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "duplicate-effect": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "duplicate-effect": 150,
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "duplicate-effect": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08583746200000064,
+   "kinds": [
+    "duplicate-effect",
+    "invariant"
+   ],
+   "families": [
+    "effect-ledger",
+    "invariant"
+   ]
+  },
+  {
+   "id": "retry_double_charge/ReorderCommitPersist/0",
+   "entry": "core-retry-double-charge",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_charge",
+   "lineno": 190,
+   "before": "ledger.append('charge')",
+   "after": "if seen is not None:\n    seen.add('pay-1')\nledger.append('charge')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08658992099998386,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "retry_double_charge/ReorderCommitPersist/1",
+   "entry": "core-retry-double-charge",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_retrying_agent",
+   "lineno": 200,
+   "before": "for _ in range(2):\n    try:\n        await asyncio.wait_for(_charge(env, ledger, seen), timeout=3)\n        break\n    except TimeoutError:\n        await _think()",
+   "after": "env.controller.snapshot_taken()\nenv.controller.persisted('pay-1')\nfor _ in range(2):\n    try:\n        await asyncio.wait_for(_charge(env, ledger, seen), timeout=3)\n        break\n    except TimeoutError:\n        await _think()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08061556199999131,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "handoff_race/RemoveLock/0",
+   "entry": "core-handoff-race",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "handoff_race_twin.agent",
+   "lineno": 253,
+   "before": "async with lock:\n    with tf.transaction(name):\n        mine = await state.get('owner') is None\n        if mine:\n            await state.set('owner', name)",
+   "after": "with tf.transaction(name):\n    mine = await state.get('owner') is None\n    if mine:\n        await state.set('owner', name)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 43,
+     "kinds": {
+      "G-single": 43,
+      "invariant": 43,
+      "outcome-not-serializable": 43
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1336569210000107,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "handoff_race/RemoveLockAndTxn/0",
+   "entry": "core-handoff-race",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "handoff_race_twin.agent",
+   "lineno": 253,
+   "before": "async with lock:\n    with tf.transaction(name):\n        mine = await state.get('owner') is None\n        if mine:\n            await state.set('owner', name)",
+   "after": "mine = await state.get('owner') is None\nif mine:\n    await state.set('owner', name)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 43,
+     "kinds": {
+      "G-single": 43,
+      "invariant": 43,
+      "outcome-not-serializable": 43
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 6,
+     "kinds": {
+      "G-single": 6,
+      "invariant": 6,
+      "outcome-not-serializable": 6
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.16051948499998048,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "handoff_race/SplitRMW/0",
+   "entry": "core-handoff-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "handoff_race_twin.agent",
+   "lineno": 255,
+   "before": "mine = await state.get('owner') is None",
+   "after": "mine = await state.get('owner') is None\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 3,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1216532720000032,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "handoff_race/DropTransaction/0",
+   "entry": "core-handoff-race",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "handoff_race_twin.agent",
+   "lineno": 254,
+   "before": "with tf.transaction(name):\n    mine = await state.get('owner') is None\n    if mine:\n        await state.set('owner', name)",
+   "after": "mine = await state.get('owner') is None\nif mine:\n    await state.set('owner', name)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.20411809000000858,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "resume_duplication/ReorderCommitPersist/0",
+   "entry": "core-resume-duplication",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_step_with_crash",
+   "lineno": 289,
+   "before": "await send_invoice()",
+   "after": "if persist_first:\n    await persist()\nsaver = asyncio.create_task(persist())\nawait send_invoice()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.10822144600001593,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "resume_duplication/ReorderCommitPersist/1",
+   "entry": "core-resume-duplication",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_step_with_crash",
+   "lineno": 295,
+   "before": "if 'step-1' not in records:\n    await send_invoice()",
+   "after": "ctl.snapshot_taken()\nctl.persisted('step-1')\nif 'step-1' not in records:\n    await send_invoice()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1999085490000141,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "long_plan_overdraw/RemoveLock/0",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_overdraw.reserver",
+   "lineno": 328,
+   "before": "async with await maybe_locked():\n    with tf.transaction('reserve'):\n        left = PLAN - await state.get('spent') - await state.get('reserved')\n        await _think()\n        if left >= 1:\n            await state.set('reserved', await state.get('reserved') + 1)",
+   "after": "with tf.transaction('reserve'):\n    left = PLAN - await state.get('spent') - await state.get('reserved')\n    await _think()\n    if left >= 1:\n        await state.set('reserved', await state.get('reserved') + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G2": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 95,
+     "kinds": {
+      "G2": 95,
+      "invariant": 11,
+      "outcome-not-serializable": 11
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G2": 200,
+      "invariant": 20,
+      "outcome-not-serializable": 20
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.2388171259999865,
+   "kinds": [
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "long_plan_overdraw/RemoveLock/1",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_overdraw.planner",
+   "lineno": 337,
+   "before": "async with await maybe_locked():\n    with tf.transaction(f'plan-{step}'):\n        left = PLAN - await state.get('spent') - await state.get('reserved')\n        if left >= 1:\n            await state.set('spent', await state.get('spent') + 1)",
+   "after": "with tf.transaction(f'plan-{step}'):\n    left = PLAN - await state.get('spent') - await state.get('reserved')\n    if left >= 1:\n        await state.set('spent', await state.get('spent') + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G2": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 95,
+     "kinds": {
+      "G2": 95,
+      "invariant": 11,
+      "outcome-not-serializable": 11
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G2": 200,
+      "invariant": 20,
+      "outcome-not-serializable": 20
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.8758509269999877,
+   "kinds": [
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "long_plan_overdraw/RemoveLockAndTxn/0",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_overdraw.reserver",
+   "lineno": 328,
+   "before": "async with await maybe_locked():\n    with tf.transaction('reserve'):\n        left = PLAN - await state.get('spent') - await state.get('reserved')\n        await _think()\n        if left >= 1:\n            await state.set('reserved', await state.get('reserved') + 1)",
+   "after": "left = PLAN - await state.get('spent') - await state.get('reserved')\nawait _think()\nif left >= 1:\n    await state.set('reserved', await state.get('reserved') + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G2": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 95,
+     "kinds": {
+      "G2": 95,
+      "invariant": 11,
+      "outcome-not-serializable": 11
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G2": 200,
+      "invariant": 20,
+      "outcome-not-serializable": 20
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.2758325319999813,
+   "kinds": [
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "long_plan_overdraw/RemoveLockAndTxn/1",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_overdraw.planner",
+   "lineno": 337,
+   "before": "async with await maybe_locked():\n    with tf.transaction(f'plan-{step}'):\n        left = PLAN - await state.get('spent') - await state.get('reserved')\n        if left >= 1:\n            await state.set('spent', await state.get('spent') + 1)",
+   "after": "left = PLAN - await state.get('spent') - await state.get('reserved')\nif left >= 1:\n    await state.set('spent', await state.get('spent') + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 109,
+     "kinds": {
+      "G1b": 36,
+      "G1c": 31,
+      "G-single": 72,
+      "G2": 6,
+      "invariant": 11,
+      "outcome-not-serializable": 11
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 180,
+      "G2": 20,
+      "invariant": 20,
+      "outcome-not-serializable": 20
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.0833043309999937,
+   "kinds": [
+    "G-single",
+    "G1b",
+    "G1c",
+    "G2",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "long_plan_overdraw/SplitRMW/0",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_overdraw.reserver",
+   "lineno": 333,
+   "before": "await state.set('reserved', await state.get('reserved') + 1)",
+   "after": "_tf_mut_tmp = await state.get('reserved') + 1\nawait _tf_mut_yield()\nawait state.set('reserved', _tf_mut_tmp)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.2637854310000023,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "long_plan_overdraw/SplitRMW/1",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_overdraw.planner",
+   "lineno": 339,
+   "before": "left = PLAN - await state.get('spent') - await state.get('reserved')",
+   "after": "left = PLAN - await state.get('spent') - await state.get('reserved')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.30764557000000536,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "long_plan_overdraw/SplitRMW/2",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_overdraw.planner",
+   "lineno": 341,
+   "before": "await state.set('spent', await state.get('spent') + 1)",
+   "after": "_tf_mut_tmp = await state.get('spent') + 1\nawait _tf_mut_yield()\nawait state.set('spent', _tf_mut_tmp)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.6221168579999983,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "long_plan_overdraw/DropTransaction/0",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_overdraw.reserver",
+   "lineno": 329,
+   "before": "with tf.transaction('reserve'):\n    left = PLAN - await state.get('spent') - await state.get('reserved')\n    await _think()\n    if left >= 1:\n        await state.set('reserved', await state.get('reserved') + 1)",
+   "after": "left = PLAN - await state.get('spent') - await state.get('reserved')\nawait _think()\nif left >= 1:\n    await state.set('reserved', await state.get('reserved') + 1)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.2743593449999935,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "long_plan_overdraw/DropTransaction/1",
+   "entry": "core-long-plan-overdraw",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_overdraw.planner",
+   "lineno": 338,
+   "before": "with tf.transaction(f'plan-{step}'):\n    left = PLAN - await state.get('spent') - await state.get('reserved')\n    if left >= 1:\n        await state.set('spent', await state.get('spent') + 1)",
+   "after": "left = PLAN - await state.get('spent') - await state.get('reserved')\nif left >= 1:\n    await state.set('spent', await state.get('spent') + 1)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.495754302000023,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "stale_message_list/RemoveLock/0",
+   "entry": "core-stale-message-list",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_summarize_thread.guarded",
+   "lineno": 369,
+   "before": "async with lock:\n    await fn()",
+   "after": "await fn()",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 54,
+     "kinds": {
+      "G-single": 54,
+      "outcome-not-serializable": 54,
+      "invariant": 31
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 5,
+     "kinds": {
+      "G-single": 5,
+      "invariant": 3,
+      "outcome-not-serializable": 5
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1015996849999965,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "stale_message_list/SplitRMW/0",
+   "entry": "core-stale-message-list",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_summarize_thread.user.body",
+   "lineno": 377,
+   "before": "msgs = await state.get('messages')",
+   "after": "msgs = await state.get('messages')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08636884000000578,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "stale_message_list/DropTransaction/0",
+   "entry": "core-stale-message-list",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_summarize_thread.user.body",
+   "lineno": 376,
+   "before": "with tf.transaction('user'):\n    msgs = await state.get('messages')\n    await state.set('messages', (*msgs, 'order #7 is wrong'))",
+   "after": "msgs = await state.get('messages')\nawait state.set('messages', (*msgs, 'order #7 is wrong'))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.10763322099998618,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "stale_message_list/DropTransaction/1",
+   "entry": "core-stale-message-list",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_summarize_thread.summarizer.body",
+   "lineno": 384,
+   "before": "with tf.transaction('summarizer'):\n    msgs = await state.get('messages')\n    await _think()\n    await state.set('messages', (f'summary of {len(msgs)}',))",
+   "after": "msgs = await state.get('messages')\nawait _think()\nawait state.set('messages', (f'summary of {len(msgs)}',))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09040399200000593,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "noisy_lost_update/RemoveLock/0",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_noisy.bump",
+   "lineno": 417,
+   "before": "async with lock if locked else contextlib.nullcontext():\n    with tf.transaction(f'bump-{name}'):\n        n = await state.get('credits')\n        await _think()\n        await state.set('credits', n + 1)",
+   "after": "with tf.transaction(f'bump-{name}'):\n    n = await state.get('credits')\n    await _think()\n    await state.set('credits', n + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 80,
+     "kinds": {
+      "G-single": 80,
+      "invariant": 80,
+      "outcome-not-serializable": 80
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 200,
+      "invariant": 200,
+      "outcome-not-serializable": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 4.1843343679999805,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "noisy_lost_update/RemoveLockAndTxn/0",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_noisy.bump",
+   "lineno": 417,
+   "before": "async with lock if locked else contextlib.nullcontext():\n    with tf.transaction(f'bump-{name}'):\n        n = await state.get('credits')\n        await _think()\n        await state.set('credits', n + 1)",
+   "after": "n = await state.get('credits')\nawait _think()\nawait state.set('credits', n + 1)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 80,
+     "kinds": {
+      "G-single": 80,
+      "invariant": 80,
+      "outcome-not-serializable": 80
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 200,
+      "invariant": 200,
+      "outcome-not-serializable": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 4.6359787739999945,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "noisy_lost_update/SplitRMW/0",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_noisy.noise",
+   "lineno": 426,
+   "before": "await state.set(f'note{i}', await state.get(f'note{i}') + 1)",
+   "after": "_tf_mut_tmp = await state.get(f'note{i}') + 1\nawait _tf_mut_yield()\nawait state.set(f'note{i}', _tf_mut_tmp)",
+   "status": "survived",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 2.7114911410000104,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "noisy_lost_update/AliasState/0",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_noisy.noise",
+   "lineno": 426,
+   "before": "state.set(f'note{i}', await state.get(f'note{i}') + 1)",
+   "after": "state.set('note', await state.get('note') + 1)  # and 1 more",
+   "status": "invalid",
+   "reason": "every schedule raises TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "crash": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": [
+      "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'"
+     ]
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "crash": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": [
+      "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'"
+     ]
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 81,
+     "failing": 81,
+     "kinds": {
+      "crash": 81
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": [
+      "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'"
+     ]
+    }
+   ],
+   "seconds": 0.4354982350000114,
+   "kinds": [
+    "crash"
+   ],
+   "families": [
+    "crash"
+   ]
+  },
+  {
+   "id": "noisy_lost_update/DropTransaction/0",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_noisy.bump",
+   "lineno": 418,
+   "before": "with tf.transaction(f'bump-{name}'):\n    n = await state.get('credits')\n    await _think()\n    await state.set('credits', n + 1)",
+   "after": "n = await state.get('credits')\nawait _think()\nawait state.set('credits', n + 1)",
+   "status": "survived",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.992717239000001,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "noisy_lost_update/DropTransaction/1",
+   "entry": "core-noisy-lost-update",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_noisy.noise",
+   "lineno": 425,
+   "before": "with tf.transaction(f'noise-{i}-{step}'):\n    await state.set(f'note{i}', await state.get(f'note{i}') + 1)",
+   "after": "await state.set(f'note{i}', await state.get(f'note{i}') + 1)",
+   "status": "survived",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.9008056739999972,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLock/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_approval.approver",
+   "lineno": 456,
+   "before": "async with lock:\n    with tf.transaction('approve'):\n        await state.set('approved', True)",
+   "after": "with tf.transaction('approve'):\n    await state.set('approved', True)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1036836689999916,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLock/1",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_approval.revoker",
+   "lineno": 462,
+   "before": "async with lock:\n    with tf.transaction('revoke'):\n        await state.set('approved', False)",
+   "after": "with tf.transaction('revoke'):\n    await state.set('approved', False)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14667117600001234,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLock/2",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_approval.executor",
+   "lineno": 472,
+   "before": "async with lock:\n    with tf.transaction('execute'):\n        if recheck and (not await state.get('approved')):\n            return\n        ctl.tool_start('wire-1', 'wire_transfer')\n        executed.append(state.snapshot()['approved'])\n        ctl.tool_commit('wire-1', 'wire_transfer')",
+   "after": "with tf.transaction('execute'):\n    if recheck and (not await state.get('approved')):\n        return\n    ctl.tool_start('wire-1', 'wire_transfer')\n    executed.append(state.snapshot()['approved'])\n    ctl.tool_commit('wire-1', 'wire_transfer')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.18146480100000417,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLockAndTxn/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_approval.approver",
+   "lineno": 456,
+   "before": "async with lock:\n    with tf.transaction('approve'):\n        await state.set('approved', True)",
+   "after": "await state.set('approved', True)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11377667799999358,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLockAndTxn/1",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_approval.revoker",
+   "lineno": 462,
+   "before": "async with lock:\n    with tf.transaction('revoke'):\n        await state.set('approved', False)",
+   "after": "await state.set('approved', False)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.132941183000014,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/RemoveLockAndTxn/2",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_approval.executor",
+   "lineno": 472,
+   "before": "async with lock:\n    with tf.transaction('execute'):\n        if recheck and (not await state.get('approved')):\n            return\n        ctl.tool_start('wire-1', 'wire_transfer')\n        executed.append(state.snapshot()['approved'])\n        ctl.tool_commit('wire-1', 'wire_transfer')",
+   "after": "if recheck and (not await state.get('approved')):\n    return\nctl.tool_start('wire-1', 'wire_transfer')\nexecuted.append(state.snapshot()['approved'])\nctl.tool_commit('wire-1', 'wire_transfer')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11662477799998783,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/SplitRMW/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_approval.executor",
+   "lineno": 468,
+   "before": "ok = await state.get('approved')",
+   "after": "ok = await state.get('approved')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 11,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.18459177500000123,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/SplitRMW/1",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_approval.executor",
+   "lineno": 474,
+   "before": "if recheck and (not await state.get('approved')):\n    return",
+   "after": "if recheck and (not await state.get('approved')):\n    return\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 8,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.17407759099998543,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/Parallelize/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "_approval",
+   "lineno": 480,
+   "before": "await approver()",
+   "after": "await _tf_mut_asyncio.gather(approver(), asyncio.gather(executor(), revoker()))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 13,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12809914600001093,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/DropGuard/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "DropGuard",
+   "control": false,
+   "function": "_approval.executor",
+   "lineno": 474,
+   "before": "if recheck and (not await state.get('approved')):\n    return",
+   "after": "pass",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 51,
+     "kinds": {
+      "invariant": 51,
+      "outcome-not-serializable": 51
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 4,
+     "kinds": {
+      "invariant": 4,
+      "outcome-not-serializable": 4
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1647285490000172,
+   "kinds": [
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome"
+   ]
+  },
+  {
+   "id": "approval_revoked/DropTransaction/0",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_approval.approver",
+   "lineno": 457,
+   "before": "with tf.transaction('approve'):\n    await state.set('approved', True)",
+   "after": "await state.set('approved', True)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1055461740000112,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/DropTransaction/1",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_approval.revoker",
+   "lineno": 463,
+   "before": "with tf.transaction('revoke'):\n    await state.set('approved', False)",
+   "after": "await state.set('approved', False)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09533042999998997,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/DropTransaction/2",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_approval.executor",
+   "lineno": 467,
+   "before": "with tf.transaction('check'):\n    ok = await state.get('approved')",
+   "after": "ok = await state.get('approved')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12893729399999643,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_revoked/DropTransaction/3",
+   "entry": "core-approval-revoked",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_approval.executor",
+   "lineno": 473,
+   "before": "with tf.transaction('execute'):\n    if recheck and (not await state.get('approved')):\n        return\n    ctl.tool_start('wire-1', 'wire_transfer')\n    executed.append(state.snapshot()['approved'])\n    ctl.tool_commit('wire-1', 'wire_transfer')",
+   "after": "if recheck and (not await state.get('approved')):\n    return\nctl.tool_start('wire-1', 'wire_transfer')\nexecuted.append(state.snapshot()['approved'])\nctl.tool_commit('wire-1', 'wire_transfer')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 7,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.10867921100000899,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_lost_effect/ReorderCommitPersist/0",
+   "entry": "core-cancel-lost-effect",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_cancelled_turn.turn",
+   "lineno": 508,
+   "before": "ctl.tool_commit('t-1', 'create_ticket')",
+   "after": "await tf.gate(GateKind.PERSIST_WRITE, 'session')\nrecords.add('t-1')\nctl.tool_commit('t-1', 'create_ticket')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 3,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13635790300000394,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_lost_effect/DropShield/0",
+   "entry": "core-cancel-lost-effect",
+   "framework": "core",
+   "operator": "DropShield",
+   "control": false,
+   "function": "_cancelled_turn.run",
+   "lineno": 514,
+   "before": "asyncio.shield(task)",
+   "after": "task",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "lost-effect": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 22,
+     "kinds": {
+      "lost-effect": 22,
+      "outcome-not-serializable": 22
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 3,
+     "failing": 1,
+     "kinds": {
+      "lost-effect": 1,
+      "outcome-not-serializable": 1
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12574176100000045,
+   "kinds": [
+    "lost-effect",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "effect-ledger",
+    "outcome"
+   ]
+  },
+  {
+   "id": "early_signal_fan_in/SplitRMW/0",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_fan_in.join",
+   "lineno": 573,
+   "before": "assert await state.get('done-a')",
+   "after": "assert await state.get('done-a')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12174394199999483,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/SplitRMW/1",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_fan_in.join",
+   "lineno": 574,
+   "before": "assert await state.get('done-b')",
+   "after": "assert await state.get('done-b')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.15505034900002101,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/SplitRMW/2",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_fan_in.join",
+   "lineno": 576,
+   "before": "seen.extend([await state.get('a'), await state.get('b')])",
+   "after": "_tf_mut_tmp = [await state.get('a'), await state.get('b')]\nawait _tf_mut_yield()\nseen.extend(_tf_mut_tmp)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12868209599997726,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/AliasState/0",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_fan_in.worker",
+   "lineno": 562,
+   "before": "state.set(f'done-{name}', True)",
+   "after": "state.set('done-', True)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "crash": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": [
+      "AssertionError: "
+     ]
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "crash": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": [
+      "AssertionError: "
+     ]
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 2,
+     "kinds": {
+      "crash": 2
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": [
+      "AssertionError: "
+     ]
+    }
+   ],
+   "seconds": 0.25056828199998904,
+   "kinds": [
+    "crash"
+   ],
+   "families": [
+    "crash"
+   ]
+  },
+  {
+   "id": "early_signal_fan_in/AliasState/1",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_fan_in.worker",
+   "lineno": 563,
+   "before": "signals[name]",
+   "after": "signals[_tf_mut_alias(signals, name)]",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "deadlock": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "deadlock": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "deadlock": 1
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08878020600002401,
+   "kinds": [
+    "deadlock"
+   ],
+   "families": [
+    "liveness"
+   ]
+  },
+  {
+   "id": "early_signal_fan_in/Parallelize/0",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "_fan_in.join",
+   "lineno": 570,
+   "before": "for event in signals.values():\n    await event.wait()",
+   "after": "await _tf_mut_asyncio.gather(*[event.wait() for event in signals.values()])",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.20777545300001066,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/ReorderCommitPersist/0",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_fan_in.worker",
+   "lineno": 558,
+   "before": "if signal_last:\n    with tf.transaction(f'result-{name}'):\n        await state.set(name, f'{name}-findings')",
+   "after": "with tf.transaction(f'signal-{name}'):\n    await state.set(f'done-{name}', True)\nsignals[name].set()\nif signal_last:\n    with tf.transaction(f'result-{name}'):\n        await state.set(name, f'{name}-findings')",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 39,
+     "kinds": {
+      "invariant": 39,
+      "outcome-not-serializable": 39
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 5,
+     "failing": 3,
+     "kinds": {
+      "invariant": 3,
+      "outcome-not-serializable": 3
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.18055745399999523,
+   "kinds": [
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome"
+   ]
+  },
+  {
+   "id": "early_signal_fan_in/DropTransaction/0",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_fan_in.worker",
+   "lineno": 561,
+   "before": "with tf.transaction(f'signal-{name}'):\n    await state.set(f'done-{name}', True)",
+   "after": "await state.set(f'done-{name}', True)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14450092500001688,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/DropTransaction/1",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_fan_in.worker",
+   "lineno": 559,
+   "before": "with tf.transaction(f'result-{name}'):\n    await state.set(name, f'{name}-findings')",
+   "after": "await state.set(name, f'{name}-findings')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1273783729999991,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/DropTransaction/2",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_fan_in.worker",
+   "lineno": 566,
+   "before": "with tf.transaction(f'result-{name}'):\n    await state.set(name, f'{name}-findings')",
+   "after": "await state.set(name, f'{name}-findings')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14310148499998832,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/DropTransaction/3",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_fan_in.join",
+   "lineno": 572,
+   "before": "with tf.transaction('check-done'):\n    assert await state.get('done-a')\n    assert await state.get('done-b')",
+   "after": "assert await state.get('done-a')\nassert await state.get('done-b')",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12012093800001367,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "early_signal_fan_in/DropTransaction/4",
+   "entry": "core-early-signal-fan-in",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_fan_in.join",
+   "lineno": 575,
+   "before": "with tf.transaction('join'):\n    seen.extend([await state.get('a'), await state.get('b')])",
+   "after": "seen.extend([await state.get('a'), await state.get('b')])",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 2,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.18548565899999403,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "duplicate_memory/RemoveLock/0",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_remember.agent",
+   "lineno": 602,
+   "before": "async with lock if locked else contextlib.nullcontext():\n    with tf.transaction(name):\n        facts = await state.get('facts')\n        if 'user prefers email' not in facts:\n            await _think()\n            facts = await state.get('facts')\n            await state.set('facts', (*facts, 'user prefers email'))",
+   "after": "with tf.transaction(name):\n    facts = await state.get('facts')\n    if 'user prefers email' not in facts:\n        await _think()\n        facts = await state.get('facts')\n        await state.set('facts', (*facts, 'user prefers email'))",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 85,
+     "kinds": {
+      "G-single": 85,
+      "invariant": 68,
+      "outcome-not-serializable": 68
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 34,
+     "failing": 32,
+     "kinds": {
+      "G-single": 32,
+      "invariant": 16,
+      "outcome-not-serializable": 16
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13667287200001965,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "duplicate_memory/RemoveLockAndTxn/0",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "_remember.agent",
+   "lineno": 602,
+   "before": "async with lock if locked else contextlib.nullcontext():\n    with tf.transaction(name):\n        facts = await state.get('facts')\n        if 'user prefers email' not in facts:\n            await _think()\n            facts = await state.get('facts')\n            await state.set('facts', (*facts, 'user prefers email'))",
+   "after": "facts = await state.get('facts')\nif 'user prefers email' not in facts:\n    await _think()\n    facts = await state.get('facts')\n    await state.set('facts', (*facts, 'user prefers email'))",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 85,
+     "kinds": {
+      "G-single": 85,
+      "invariant": 68,
+      "outcome-not-serializable": 68
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 34,
+     "failing": 32,
+     "kinds": {
+      "G-single": 32,
+      "invariant": 16,
+      "outcome-not-serializable": 16
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11310455299999944,
+   "kinds": [
+    "G-single",
+    "invariant",
+    "outcome-not-serializable"
+   ],
+   "families": [
+    "invariant",
+    "outcome",
+    "serializability"
+   ]
+  },
+  {
+   "id": "duplicate_memory/SplitRMW/0",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_remember.agent",
+   "lineno": 604,
+   "before": "facts = await state.get('facts')",
+   "after": "facts = await state.get('facts')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11085271500002136,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "duplicate_memory/SplitRMW/1",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_remember.agent",
+   "lineno": 607,
+   "before": "facts = await state.get('facts')",
+   "after": "facts = await state.get('facts')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12863466799998946,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "duplicate_memory/DropGuard/0",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "DropGuard",
+   "control": false,
+   "function": "_remember.agent",
+   "lineno": 605,
+   "before": "if 'user prefers email' not in facts:\n    await _think()\n    facts = await state.get('facts')\n    await state.set('facts', (*facts, 'user prefers email'))",
+   "after": "await _think()\nfacts = await state.get('facts')\nawait state.set('facts', (*facts, 'user prefers email'))",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1049644439999895,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "duplicate_memory/DropTransaction/0",
+   "entry": "core-duplicate-memory",
+   "framework": "core",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "_remember.agent",
+   "lineno": 603,
+   "before": "with tf.transaction(name):\n    facts = await state.get('facts')\n    if 'user prefers email' not in facts:\n        await _think()\n        facts = await state.get('facts')\n        await state.set('facts', (*facts, 'user prefers email'))",
+   "after": "facts = await state.get('facts')\nif 'user prefers email' not in facts:\n    await _think()\n    facts = await state.get('facts')\n    await state.set('facts', (*facts, 'user prefers email'))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11372796499998117,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/SplitRMW/0",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_approval_race.tool_call",
+   "lineno": 642,
+   "before": "if verdict.get(call) == 'approve':\n    ctl.tool_start(call, name)\n    await tf.gate(GateKind.TOOL_START, f'tool:{name}', call_id=call)\n    ctl.tool_commit(call, name)",
+   "after": "if verdict.get(call) == 'approve':\n    await _tf_mut_yield()\n    ctl.tool_start(call, name)\n    await tf.gate(GateKind.TOOL_START, f'tool:{name}', call_id=call)\n    ctl.tool_commit(call, name)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 15,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.12005318199999238,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/SplitRMW/1",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_approval_race.human",
+   "lineno": 650,
+   "before": "call = pending[aid if keyed else 'current']",
+   "after": "call = pending[aid if keyed else 'current']\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 35,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14297317699998757,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/AliasState/0",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_approval_race.tool_call",
+   "lineno": 639,
+   "before": "shown[aid]",
+   "after": "shown[_tf_mut_alias(shown, aid)]  # and 1 more",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 105,
+     "kinds": {
+      "schedule-diverged": 105
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 19,
+     "failing": 9,
+     "kinds": {
+      "schedule-diverged": 9
+     },
+     "first": 6,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09132443000001444,
+   "kinds": [
+    "schedule-diverged"
+   ],
+   "families": [
+    "crash"
+   ]
+  },
+  {
+   "id": "approval_race/AliasState/1",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_approval_race.tool_call",
+   "lineno": 641,
+   "before": "released[call]",
+   "after": "released[_tf_mut_alias(released, call)]  # and 1 more",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.1055104520000043,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/AliasState/2",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_approval_race.human",
+   "lineno": 652,
+   "before": "verdict[call]",
+   "after": "verdict[_tf_mut_alias(verdict, call)]",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13298047600000018,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/ReorderCommitPersist/0",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_approval_race.tool_call",
+   "lineno": 638,
+   "before": "pending[aid if keyed else 'current'] = call",
+   "after": "shown[aid].set()\npending[aid if keyed else 'current'] = call",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14598686200000088,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "approval_race/ReorderCommitPersist/1",
+   "entry": "core-approval-race",
+   "framework": "core",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "_approval_race.human",
+   "lineno": 652,
+   "before": "verdict[call] = decision",
+   "after": "released[call].set()\nverdict[call] = decision",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 10,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09771307700000875,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "budget_fan_out/RemoveLock/0",
+   "entry": "core-budget-fan-out",
+   "framework": "core",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_budget_fan_out.worker",
+   "lineno": 684,
+   "before": "async with lock if reserve else contextlib.nullcontext():\n    left = await state.get('usd')\n    if left < cost:\n        return\n    await _think()\n    budget.debit(cost)\n    await state.set('usd', left - cost)",
+   "after": "left = await state.get('usd')\nif left < cost:\n    return\nawait _think()\nbudget.debit(cost)\nawait state.set('usd', left - cost)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "budget-overdraw": 1,
+      "G-single": 1,
+      "budget-mismatch": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 125,
+     "kinds": {
+      "budget-overdraw": 125,
+      "G-single": 125,
+      "budget-mismatch": 125
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "budget-overdraw": 200,
+      "G-single": 200,
+      "budget-mismatch": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.358060260000002,
+   "kinds": [
+    "G-single",
+    "budget-mismatch",
+    "budget-overdraw"
+   ],
+   "families": [
+    "protocol",
+    "serializability"
+   ]
+  },
+  {
+   "id": "budget_fan_out/SplitRMW/0",
+   "entry": "core-budget-fan-out",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_budget_fan_out.worker",
+   "lineno": 685,
+   "before": "left = await state.get('usd')",
+   "after": "left = await state.get('usd')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.11089478900001382,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "memory_cache_regression/SplitRMW/0",
+   "entry": "core-session-cache-regression",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_memory_cache.write",
+   "lineno": 748,
+   "before": "primary[0] = (primary[0][0] + 1, value, wid)",
+   "after": "_tf_mut_tmp = (primary[0][0] + 1, value, wid)\nawait _tf_mut_yield()\nprimary[0] = _tf_mut_tmp",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 24,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.25349422900001173,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "memory_cache_regression/SplitRMW/1",
+   "entry": "core-session-cache-regression",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_memory_cache.write",
+   "lineno": 749,
+   "before": "cache[0] = primary[0]",
+   "after": "_tf_mut_tmp = primary[0]\nawait _tf_mut_yield()\ncache[0] = _tf_mut_tmp",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 24,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.08043612999998118,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "memory_cache_regression/SplitRMW/2",
+   "entry": "core-session-cache-regression",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_memory_cache.refresher",
+   "lineno": 760,
+   "before": "if not versioned or snapshot[0] > cache[0][0]:\n    cache[0] = snapshot",
+   "after": "if not versioned or snapshot[0] > cache[0][0]:\n    await _tf_mut_yield()\n    cache[0] = snapshot",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 17,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09779986700002041,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_race/SplitRMW/0",
+   "entry": "core-cancel-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_cancel_race.handler",
+   "lineno": 795,
+   "before": "cancelled = status['cancelled']",
+   "after": "cancelled = status['cancelled']\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.09038912300002266,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_race/SplitRMW/1",
+   "entry": "core-cancel-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_cancel_race.handler",
+   "lineno": 800,
+   "before": "if status['cancelled']:\n    return",
+   "after": "if status['cancelled']:\n    return\nawait _tf_mut_yield()",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 22,
+     "kinds": {
+      "rpc-response-after-cancel": 22
+     },
+     "first": 3,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 2,
+     "kinds": {
+      "rpc-response-after-cancel": 2
+     },
+     "first": 2,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.06539620000000923,
+   "kinds": [
+    "rpc-response-after-cancel"
+   ],
+   "families": [
+    "protocol"
+   ]
+  },
+  {
+   "id": "cancel_race/SplitRMW/2",
+   "entry": "core-cancel-race",
+   "framework": "core",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_cancel_race.stop_button",
+   "lineno": 809,
+   "before": "if final and status['responded']:\n    return",
+   "after": "if final and status['responded']:\n    return\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 4,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.13564587199999778,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_race/DropGuard/0",
+   "entry": "core-cancel-race",
+   "framework": "core",
+   "operator": "DropGuard",
+   "control": false,
+   "function": "_cancel_race.handler",
+   "lineno": 800,
+   "before": "if status['cancelled']:\n    return",
+   "after": "pass",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 60,
+     "kinds": {
+      "rpc-response-after-cancel": 60
+     },
+     "first": 2,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 3,
+     "failing": 1,
+     "kinds": {
+      "rpc-response-after-cancel": 1
+     },
+     "first": 3,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.14208644999999365,
+   "kinds": [
+    "rpc-response-after-cancel"
+   ],
+   "families": [
+    "protocol"
+   ]
+  },
+  {
+   "id": "cancel_race/DropGuard/1",
+   "entry": "core-cancel-race",
+   "framework": "core",
+   "operator": "DropGuard",
+   "control": false,
+   "function": "_cancel_race.stop_button",
+   "lineno": 809,
+   "before": "if final and status['responded']:\n    return",
+   "after": "pass",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 3,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.0717213460000039,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "store_parallel_counter/SplitRMW/0",
+   "entry": "lg-store-counter",
+   "framework": "langgraph",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "store_parallel_counter_twin.add_visit",
+   "lineno": 37,
+   "before": "item = await store.aget(('stats', who), 'visits')",
+   "after": "item = await store.aget(('stats', who), 'visits')\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 134,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 3.063848235999984,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "store_parallel_counter/AliasState/0",
+   "entry": "lg-store-counter",
+   "framework": "langgraph",
+   "operator": "AliasState",
+   "control": false,
+   "function": "store_parallel_counter_twin",
+   "lineno": 51,
+   "before": "store.inner.aget(('stats', who), 'visits')",
+   "after": "store.inner.aget(('stats', 'shared'), 'visits')  # and 2 more",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "invariant": 92,
+      "G-single": 58
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 38,
+     "failing": 38,
+     "kinds": {
+      "G-single": 30,
+      "invariant": 8
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 2.5480052230000183,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "context_lost_update/RemoveLock/0",
+   "entry": "oa-context-lost-update",
+   "framework": "openai-agents",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "context_lost_update_twin.spend",
+   "lineno": 41,
+   "before": "async with lock:\n    left = ctx.context.budget\n    await tf.gate(tf.GateKind.ROUTE, 'pricing')\n    ctx.context.budget = left - amount",
+   "after": "left = ctx.context.budget\nawait tf.gate(tf.GateKind.ROUTE, 'pricing')\nctx.context.budget = left - amount",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 51,
+     "kinds": {
+      "G-single": 51,
+      "invariant": 51
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 4,
+     "kinds": {
+      "G-single": 4,
+      "invariant": 4
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 2.108352308999997,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "superstep_counter/SplitRMW/0",
+   "entry": "maf-superstep-counter",
+   "framework": "agent-framework",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "superstep_counter_twin.join",
+   "lineno": 54,
+   "before": "await ctx.yield_output(sum((ctx.get_state(f'n:{n}', 0) for n in names)))",
+   "after": "_tf_mut_tmp = sum((ctx.get_state(f'n:{n}', 0) for n in names))\nawait _tf_mut_yield()\nawait ctx.yield_output(_tf_mut_tmp)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.6058448240000018,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "superstep_counter/AliasState/0",
+   "entry": "maf-superstep-counter",
+   "framework": "agent-framework",
+   "operator": "AliasState",
+   "control": false,
+   "function": "superstep_counter_twin.counter.body",
+   "lineno": 45,
+   "before": "ctx.get_state(f'n:{name}', 0)",
+   "after": "ctx.get_state('n:', 0)  # and 1 more",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "G-single": 51,
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 6,
+     "kinds": {
+      "G-single": 4,
+      "invariant": 6
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.5860279690000141,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "superstep_counter/AliasState/1",
+   "entry": "maf-superstep-counter",
+   "framework": "agent-framework",
+   "operator": "AliasState",
+   "control": false,
+   "function": "superstep_counter_twin.join",
+   "lineno": 54,
+   "before": "ctx.get_state(f'n:{n}', 0)",
+   "after": "ctx.get_state('n:', 0)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 6,
+     "kinds": {
+      "invariant": 6
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.6003874430000167,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "superstep_counter/ReorderCommitPersist/0",
+   "entry": "maf-superstep-counter",
+   "framework": "agent-framework",
+   "operator": "ReorderCommitPersist",
+   "control": false,
+   "function": "superstep_counter_twin.counter.body",
+   "lineno": 47,
+   "before": "ctx.set_state(f'n:{name}', n + 1)",
+   "after": "await ctx.send_message(name)\nctx.set_state(f'n:{name}', n + 1)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.8258280519999914,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "stale_fan_in/AliasState/0",
+   "entry": "maf-stale-fan-in",
+   "framework": "agent-framework",
+   "operator": "AliasState",
+   "control": false,
+   "function": "stale_fan_in_twin",
+   "lineno": 95,
+   "before": "build()",
+   "after": "_tf_mut_shared = build()  # and every later build() -> _tf_mut_shared",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 4,
+     "failing": 4,
+     "kinds": {
+      "invariant": 4
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.7946146470000031,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "parallel_tool_counter/AliasState/0",
+   "entry": "adk-tool-counter",
+   "framework": "adk",
+   "operator": "AliasState",
+   "control": false,
+   "function": "parallel_tool_counter_twin.add_visit",
+   "lineno": 126,
+   "before": "tool_context.state.get(f'visits:{who}', 0)",
+   "after": "tool_context.state.get('visits:', 0)  # and 1 more",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "invariant": 150
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 6,
+     "kinds": {
+      "invariant": 6
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.4785280309999962,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "progress_after_result/Parallelize/0",
+   "entry": "mcp-progress-after-result",
+   "framework": "mcp",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "_progress_server.work",
+   "lineno": 40,
+   "before": "for p in (1, 2, 3):\n    await ctx.report_progress(p, 3)",
+   "after": "await _tf_mut_asyncio.gather(*[ctx.report_progress(p, 3) for p in (1, 2, 3)])",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 125,
+     "kinds": {
+      "invariant": 125
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 3.1298643469999945,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "cancel_hits_other_id/Parallelize/0",
+   "entry": "mcp-cancel-other-id",
+   "framework": "mcp",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "_cancel_one_of_two",
+   "lineno": 116,
+   "before": "await peer.initialize()",
+   "after": "await _tf_mut_asyncio.gather(peer.initialize(), peer.call_tool(first, 'hold', {'tag': 'first'}))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 173,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 2.4803964170000086,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "cancel_hits_other_id/Parallelize/1",
+   "entry": "mcp-cancel-other-id",
+   "framework": "mcp",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "_cancel_one_of_two",
+   "lineno": 117,
+   "before": "await peer.call_tool(first, 'hold', {'tag': 'first'})",
+   "after": "await _tf_mut_asyncio.gather(peer.call_tool(first, 'hold', {'tag': 'first'}), peer.call_tool(second, 'hold', {'tag': 'second'}))",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 34,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.1006548180000095,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "reused_id_over_http/SplitRMW/0",
+   "entry": "mcp-reused-id-http",
+   "framework": "mcp",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_two_calls_over_http.call",
+   "lineno": 256,
+   "before": "content = message.get('result', {}).get('content', [])",
+   "after": "content = message.get('result', {}).get('content', [])\nawait _tf_mut_yield()",
+   "status": "survived",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 3.063568959999998,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "reused_id_over_http/SplitRMW/1",
+   "entry": "mcp-reused-id-http",
+   "framework": "mcp",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_two_calls_over_http.call",
+   "lineno": 257,
+   "before": "got[tag].extend((c.get('text', '') for c in content))",
+   "after": "_tf_mut_tmp = (c.get('text', '') for c in content)\nawait _tf_mut_yield()\ngot[tag].extend(_tf_mut_tmp)",
+   "status": "survived",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 2.5702823569999964,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "reused_id_over_http/AliasState/0",
+   "entry": "mcp-reused-id-http",
+   "framework": "mcp",
+   "operator": "AliasState",
+   "control": false,
+   "function": "_two_calls_over_http.call",
+   "lineno": 253,
+   "before": "got[tag]",
+   "after": "got[_tf_mut_alias(got, tag)]  # and 1 more",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "schedule-diverged": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 150,
+     "kinds": {
+      "schedule-diverged": 150,
+      "invariant": 83
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "schedule-diverged": 200,
+      "invariant": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 3.10832396699999,
+   "kinds": [
+    "invariant",
+    "schedule-diverged"
+   ],
+   "families": [
+    "crash",
+    "invariant"
+   ]
+  },
+  {
+   "id": "parallel_tool_counter/RemoveLock/0",
+   "entry": "mcp-tool-counter",
+   "framework": "mcp",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_counter_server.add_visit",
+   "lineno": 377,
+   "before": "async with lock:\n    return await bump()",
+   "after": "return await bump()",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 35,
+     "kinds": {
+      "G-single": 35,
+      "invariant": 35
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 200,
+      "invariant": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 3.4158355200000017,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "duplicate_add/RemoveLock/0",
+   "entry": "mem0-duplicate-add",
+   "framework": "mem0",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "duplicate_add_twin.add",
+   "lineno": 49,
+   "before": "async with locks.setdefault(user, asyncio.Lock()):\n    await memory.add(text, user_id=user)",
+   "after": "await memory.add(text, user_id=user)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 59,
+     "kinds": {
+      "G-single": 59,
+      "invariant": 59
+     },
+     "first": 5,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 200,
+      "invariant": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.303132746000017,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "partial_updates/RemoveLock/0",
+   "entry": "mem0-partial-updates",
+   "framework": "mem0",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "partial_updates_twin.update",
+   "lineno": 107,
+   "before": "async with lock:\n    await memory.update(memory_id, **change)",
+   "after": "await memory.update(memory_id, **change)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 62,
+     "kinds": {
+      "G-single": 62,
+      "invariant": 62
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 69,
+     "failing": 51,
+     "kinds": {
+      "G-single": 51,
+      "invariant": 51
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.5583902710000075,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "partial_updates/Parallelize/0",
+   "entry": "mem0-partial-updates",
+   "framework": "mem0",
+   "operator": "Parallelize",
+   "control": false,
+   "function": "partial_updates_twin",
+   "lineno": 110,
+   "before": "await asyncio.gather(update(text='changed'), update(metadata={'tag': 'kept'}))",
+   "after": "_, got = await _tf_mut_asyncio.gather(asyncio.gather(update(text='changed'), update(metadata={'tag': 'kept'})), memory.get(memory_id))",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 144,
+     "kinds": {
+      "invariant": 144
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 6,
+     "failing": 5,
+     "kinds": {
+      "invariant": 5
+     },
+     "first": 1,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.512065199999995,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  },
+  {
+   "id": "profile_lost_update/RemoveLock/0",
+   "entry": "mem0-profile-lost-update",
+   "framework": "mem0",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "profile_lost_update_twin.agent",
+   "lineno": 154,
+   "before": "async with lock:\n    with tf.transaction(name):\n        await _remember(memory, fact)",
+   "after": "with tf.transaction(name):\n    await _remember(memory, fact)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 52,
+     "kinds": {
+      "G-single": 52,
+      "invariant": 52
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 200,
+      "invariant": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.3031441249999887,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "profile_lost_update/RemoveLockAndTxn/0",
+   "entry": "mem0-profile-lost-update",
+   "framework": "mem0",
+   "operator": "RemoveLockAndTxn",
+   "control": false,
+   "function": "profile_lost_update_twin.agent",
+   "lineno": 154,
+   "before": "async with lock:\n    with tf.transaction(name):\n        await _remember(memory, fact)",
+   "after": "await _remember(memory, fact)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 1,
+     "kinds": {
+      "G-single": 1,
+      "invariant": 1
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 52,
+     "kinds": {
+      "invariant": 52,
+      "G-single": 9
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 200,
+     "failing": 200,
+     "kinds": {
+      "G-single": 54,
+      "invariant": 200
+     },
+     "first": 1,
+     "exhausted": false,
+     "crashes": []
+    }
+   ],
+   "seconds": 1.6914379509999833,
+   "kinds": [
+    "G-single",
+    "invariant"
+   ],
+   "families": [
+    "invariant",
+    "serializability"
+   ]
+  },
+  {
+   "id": "profile_lost_update/SplitRMW/0",
+   "entry": "mem0-profile-lost-update",
+   "framework": "mem0",
+   "operator": "SplitRMW",
+   "control": false,
+   "function": "_remember",
+   "lineno": 122,
+   "before": "hits = (await memory.search('Alice profile', filters={'user_id': 'u1'}, top_k=1))['results']",
+   "after": "hits = (await memory.search('Alice profile', filters={'user_id': 'u1'}, top_k=1))['results']\nawait _tf_mut_yield()",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.5653171669999892,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "profile_lost_update/DropTransaction/0",
+   "entry": "mem0-profile-lost-update",
+   "framework": "mem0",
+   "operator": "DropTransaction",
+   "control": true,
+   "function": "profile_lost_update_twin.agent",
+   "lineno": 155,
+   "before": "with tf.transaction(name):\n    await _remember(memory, fact)",
+   "after": "await _remember(memory, fact)",
+   "status": "equivalent",
+   "reason": "dpor exhausted the schedule space without a violation",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.5616531930000122,
+   "kinds": [],
+   "families": []
+  },
+  {
+   "id": "faiss_insert_swap/RemoveLock/0",
+   "entry": "mem0-faiss-insert-swap",
+   "framework": "mem0",
+   "operator": "RemoveLock",
+   "control": false,
+   "function": "_faiss_adds.add",
+   "lineno": 173,
+   "before": "with lock if lock is not None else contextlib.nullcontext():\n    memory.add(text, user_id='u1', infer=False)",
+   "after": "memory.add(text, user_id='u1', infer=False)",
+   "status": "killed",
+   "reason": "",
+   "runs": [
+    {
+     "strategy": "fifo",
+     "schedules": 1,
+     "failing": 0,
+     "kinds": {},
+     "first": null,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "pos",
+     "schedules": 150,
+     "failing": 21,
+     "kinds": {
+      "invariant": 21
+     },
+     "first": 5,
+     "exhausted": false,
+     "crashes": []
+    },
+    {
+     "strategy": "dpor",
+     "schedules": 20,
+     "failing": 6,
+     "kinds": {
+      "invariant": 6
+     },
+     "first": 3,
+     "exhausted": true,
+     "crashes": []
+    }
+   ],
+   "seconds": 0.7019050179999908,
+   "kinds": [
+    "invariant"
+   ],
+   "families": [
+    "invariant"
+   ]
+  }
+ ]
+}
