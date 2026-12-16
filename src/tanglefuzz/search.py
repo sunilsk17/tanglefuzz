@@ -338,6 +338,14 @@ class DPOR(Strategy):
             for p in preds:
                 reach |= hb[p] | (1 << p)
             hb[j] = reach
+            # A step that disables (cancels) pending events races with each of them, but
+            # the cancelled event never runs, so no later step can reveal the race: try
+            # every such event at this point too (Flanagan & Godefroid's disabling rule).
+            after = self._enabled_at[j + 1] if j + 1 < len(self._enabled_at) else set()
+            node = self._path[j]
+            for x in (self._enabled_at[j] - {events[j].id}) - after:
+                if x not in node.sleep:
+                    node.backtrack.add(x)
             for i in dep:
                 if events[i].task == events[j].task or i == enabler[j]:
                     continue

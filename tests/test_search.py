@@ -216,3 +216,32 @@ def test_cover_builds_a_corpus_and_mutates() -> None:
     assert report.coverage.counts()["reads_from"] == 4
     with pytest.raises(ValueError, match="explore_prob"):
         Cover(explore_prob=2.0)
+
+
+async def cancel_races_delivery(env: tf.Env) -> None:
+    """A canceller that wins cancels the worker's pending delivery, which then never
+    runs; the bug needs the delivery first. dpor must still try that order."""
+    effects: list[str] = []
+    holder: list[asyncio.Task[None]] = []
+
+    async def worker() -> None:
+        await tf.gate(GateKind.LLM_DELIVER)
+        effects.append("charged")
+
+    async def canceller() -> None:
+        await tf.gate(GateKind.CRASH, "abort")
+        holder[0].cancel()
+
+    cancel = asyncio.ensure_future(canceller())  # parks first: dpor tries it first
+    holder.append(asyncio.ensure_future(worker()))
+    await asyncio.gather(cancel, holder[0], return_exceptions=True)
+    env.invariant(not effects, "the worker charged before the abort")
+
+
+def test_dpor_tries_the_event_a_cancel_disables() -> None:
+    full = tf.explore(cancel_races_delivery, strategy="dfs", schedules=100, stop_after=None)
+    reduced = tf.explore(cancel_races_delivery, strategy="dpor", schedules=100, stop_after=None)
+    assert full.exhausted
+    assert reduced.exhausted
+    assert full.failures
+    assert reduced.failures

@@ -64,7 +64,11 @@ is quiescent again. Its footprint is the union of three parts:
    step actually recorded in the history. Adapters record reads and writes between
    gates, so this part is observed after the step runs, not predicted.
 3. **Disabling:** a step that made another pending event disappear (for example, by
-   cancelling it) touches everything.
+   cancelling it) touches everything, and each event it disabled is added to the
+   backtrack set at that step. The disabled event never runs, so no later step could
+   reveal that race; without this rule `dpor` pruned "deliver, then abort" on
+   `adk-abort-finished-call` and missed the bug (found by the merged benchmark run and
+   fixed; `test_dpor_tries_the_event_a_cancel_disables` covers it).
 
 Two steps are independent when neither touches everything and neither writes a key the
 other reads or writes. So reads of one key commute, and steps on different keys
@@ -82,7 +86,9 @@ happens-before relation built from two kinds of edges:
 - 60 random programs with 2 or 3 agents mixing reads, writes and unkeyed LLM steps over
   three keys.
 
-For every program, `dpor` reached exactly the same set of outcomes as `dfs`. An outcome
+For every program, `dpor` reached exactly the same set of outcomes as `dfs`. After the
+disabling fix, `dpor` also matches `dfs` on every framework entry of the benchmark,
+including the ADK abort race (6 schedules each, 5 failing). An outcome
 here is the reads-from relation, the final writer of each key and the set of violation
 kinds. No run was sleep-set blocked.
 
