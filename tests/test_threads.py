@@ -165,3 +165,26 @@ def test_patches_are_restored() -> None:
     assert threading.Lock is lock_type
     assert threading.Thread.start is start
     assert tf.current() is None
+
+
+def asyncio_inside_threads(env: tf.Env) -> None:
+    """An event loop in a controlled thread, with to_thread workers racing."""
+    import asyncio
+
+    box = {"n": 0}
+
+    async def main() -> None:
+        await asyncio.gather(*(asyncio.to_thread(_inc, env, box) for _ in range(2)))
+        await asyncio.sleep(30)  # virtual
+
+    asyncio.run(main())
+    env.invariant(box["n"] == 2, f"n={box['n']}")
+
+
+def test_event_loop_inside_thread_mode() -> None:
+    start = time.monotonic()
+    report = tf.explore(asyncio_inside_threads, strategy="random", schedules=30, stop_after=None)
+    assert time.monotonic() - start < 20
+    assert 0 < len(report.failures) < 30, report.summary()
+    assert report.failures[0].deterministic is True
+    assert {v.kind for v in report.failures[0].violations} >= {"G-single", "invariant"}

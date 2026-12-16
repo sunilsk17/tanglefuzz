@@ -10,7 +10,10 @@ built on locks), ``Thread.join``, ``time.sleep``. For the duration of a run tang
 replaces ``threading.Lock``, ``RLock`` and the internal ``_allocate_lock``, so primitives
 created during the run are controlled; ``Thread.start`` registers new threads, and
 ``ThreadPoolExecutor.submit`` runs each task on a new controlled thread (respecting
-``max_workers`` and FIFO start order). Timeouts and sleeps use virtual time.
+``max_workers`` and FIFO start order). Timeouts and sleeps use virtual time. An event
+loop started in a controlled thread (``asyncio.run`` inside sync code, as CrewAI does)
+parks in its selector and keeps virtual time, so ``to_thread`` workers are controlled
+too; its own tasks interleave in the loop's usual order.
 
 Not controlled: primitives created before the run, C-level blocking calls such as
 ``queue.SimpleQueue.get`` or socket reads, and threads started by uncontrolled threads.
@@ -23,6 +26,7 @@ from __future__ import annotations
 import _thread
 import concurrent.futures
 import contextlib
+import selectors
 import sys
 import threading
 import time
@@ -37,6 +41,8 @@ from tanglefuzz.strategies import Strategy
 
 _RealLock = _thread.allocate_lock
 _real_sleep = time.sleep
+_real_monotonic = time.monotonic
+_real_selector = selectors.DefaultSelector
 _real_start = threading.Thread.start
 _real_join = threading.Thread.join
 _real_submit = concurrent.futures.ThreadPoolExecutor.submit
@@ -254,7 +260,8 @@ class ThreadController(ControllerBase):
 
     def _give(self, ts: _TState, *, timed_out: bool = False) -> None:
         assert ts.event is not None
-        self.trace.append(ts.event)
+        if not timed_out:  # a timeout is not a choice: replay reaches it on its own
+            self.trace.append(ts.event)
         ts.event, ts.enabled, ts.deadline, ts.timed_out = None, None, None, timed_out
         ts.wake.release()
         self._wait_for_token(ts)
@@ -286,8 +293,15 @@ class ThreadController(ControllerBase):
                     continue
                 break
             if not main_ts.done:
-                blocked = sorted(ts.name for ts in self._parked())
-                raise Deadlock("no thread can make progress; blocked: " + ", ".join(blocked))
+                blocked = sorted(
+                    f"{ts.name} at {ts.event.kind}:{ts.event.key}"
+                    for ts in self._parked()
+                    if ts.event is not None
+                )
+                stacks = "\n".join(f"--- {ts.name}\n{_stack_of(ts, self)}" for ts in self._parked())
+                raise Deadlock(
+                    "no thread can make progress; blocked: " + ", ".join(blocked) + "\n" + stacks
+                )
             if main_ts.error is not None:
                 raise main_ts.error
             return main_ts.result
@@ -314,7 +328,9 @@ def _stack_of(ts: _TState, ctl: ThreadController) -> str:
     frames = sys._current_frames()
     for ident in idents:
         if ident in frames:
-            return "".join(traceback.format_stack(frames[ident])[-8:])
+            stack = traceback.format_stack(frames[ident])
+            mine = [f for f in stack if "tanglefuzz/threads.py" not in f]
+            return "".join(mine[-8:])
     return "(stack unavailable)"
 
 
@@ -468,9 +484,14 @@ def _submit(
     def work() -> None:
         tc_ = _active()
         assert tc_ is not None
-        tc_.block_until(
-            lambda: state["queue"][0] is ticket and state["running"] < cap, "executor-slot"
-        )
+        try:
+            tc_.block_until(
+                lambda: state["queue"][0] is ticket and state["running"] < cap, "executor-slot"
+            )
+        except _Abandoned:
+            state["queue"].remove(ticket)
+            future.cancel()  # never started: nobody may wait on it forever
+            raise
         state["queue"].pop(0)
         state["running"] += 1
         try:
@@ -479,6 +500,7 @@ def _submit(
             try:
                 result = fn(*args, **kw)
             except _Abandoned:
+                future.set_exception(RuntimeError("abandoned when the tanglefuzz run ended"))
                 raise
             except BaseException as exc:
                 future.set_exception(exc)
@@ -503,6 +525,45 @@ def _shutdown(
     _real_shutdown(self, wait=wait, cancel_futures=cancel_futures)
 
 
+def _monotonic() -> float:
+    """Virtual for controlled threads (so an event loop running in one keeps virtual
+    time), real for everyone else."""
+    tc = _active()
+    return tc.clock.now if tc is not None else _real_monotonic()
+
+
+class ControlledSelector:
+    """A selector for event loops created during a thread-mode run: a blocking
+    ``select`` parks the loop's thread until an fd is ready (for example a worker
+    thread's ``call_soon_threadsafe`` wrote the self-pipe) or the virtual timeout."""
+
+    def __init__(self) -> None:
+        self._inner = _real_selector()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def select(self, timeout: float | None = None) -> list[Any]:
+        tc = _active()
+        if tc is None:
+            return list(self._inner.select(timeout))
+        ready = self._inner.select(0)
+        if ready or (timeout is not None and timeout <= 0):
+            return list(ready)
+        deadline = None if timeout is None else tc.clock.now + timeout
+        tc.park(
+            GateKind.BLOCK,
+            "selector",
+            {},
+            enabled=lambda: bool(self._inner.select(0)),
+            deadline=deadline,
+        )
+        return list(self._inner.select(0))
+
+    def close(self) -> None:
+        self._inner.close()
+
+
 @contextlib.contextmanager
 def controlled_threading(tc: ThreadController) -> Iterator[None]:
     """Install the controlled primitives for one thread-mode run."""
@@ -518,6 +579,8 @@ def controlled_threading(tc: ThreadController) -> Iterator[None]:
         (pool, "submit", _submit),
         (pool, "shutdown", _shutdown),
         (time, "sleep", _sleep),
+        (time, "monotonic", _monotonic),
+        (selectors, "DefaultSelector", ControlledSelector),
     ]
     saved = [(obj, name, getattr(obj, name)) for obj, name, _ in patches]
     _ctl._thread_controller = tc

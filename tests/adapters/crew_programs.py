@@ -1,0 +1,98 @@
+"""CrewAI Flow programs (thread mode: plain ``def`` programs)."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from typing import Any
+
+from crewai.flow.flow import Flow, and_, listen, or_, start
+from crewai.flow.persistence import persist
+from crewai.flow.persistence.sqlite import SQLiteFlowPersistence
+from pydantic import BaseModel
+
+import tanglefuzz as tf
+from tanglefuzz.adapters import crewai as tcr  # noqa: F401  (installs the run patches)
+
+
+def parallel_listeners(env: tf.Env) -> None:
+    """C1: two sync listeners of one method do ``state["n"] += 1`` on worker threads."""
+
+    class Counter(Flow):  # type: ignore[type-arg]
+        @start()
+        def begin(self) -> None:
+            self.state["n"] = 0
+
+        @listen(begin)
+        def left(self) -> None:
+            self.state["n"] = self.state["n"] + 1
+
+        @listen(begin)
+        def right(self) -> None:
+            self.state["n"] = self.state["n"] + 1
+
+    flow = Counter()
+    flow.kickoff()
+    env.invariant(flow.state["n"] == 2, f"n={flow.state['n']}")
+
+
+def or_and_listeners(env: tf.Env) -> None:
+    """C2 (twin): ``or_`` fires once and ``and_`` once, whatever the completion order."""
+    fired: dict[str, int] = {}
+
+    class Join(Flow):  # type: ignore[type-arg]
+        @start()
+        def begin(self) -> str:
+            return "go"
+
+        @listen(begin)
+        def left(self) -> str:
+            return "l"
+
+        @listen(begin)
+        def right(self) -> str:
+            return "r"
+
+        @listen(or_(left, right))
+        def first(self) -> None:
+            fired["or"] = fired.get("or", 0) + 1
+
+        @listen(and_(left, right))
+        def both(self) -> None:
+            fired["and"] = fired.get("and", 0) + 1
+
+    Join().kickoff()
+    env.invariant(fired == {"or": 1, "and": 1}, f"fired {fired}")
+
+
+class _Halves(BaseModel):
+    id: str = "flow"
+    left: str = ""
+    right: str = ""
+
+
+def persisted_listeners(env: tf.Env) -> None:
+    """C3 (twin): with ``@persist``, the saved state holds both listeners' fields."""
+    backend: Any = SQLiteFlowPersistence(os.path.join(tempfile.mkdtemp(), "flow.db"))
+
+    @persist(backend)
+    class Halves(Flow[_Halves]):
+        @start()
+        def begin(self) -> None:
+            pass
+
+        @listen(begin)
+        def left_half(self) -> None:
+            self.state.left = "L"
+
+        @listen(begin)
+        def right_half(self) -> None:
+            self.state.right = "R"
+
+    flow = Halves()
+    flow.kickoff()
+    saved = backend.load_state(flow.state.id) or {}
+    memory = {"left": flow.state.left, "right": flow.state.right}
+    disk = {key: saved.get(key) for key in memory}
+    env.invariant(memory == {"left": "L", "right": "R"}, f"in memory {memory}")
+    env.invariant(disk == memory, f"persisted {disk}, in memory {memory}")
