@@ -15,6 +15,7 @@ MODULES = {
     "agent-framework": "agent_framework",
     "crewai": "crewai",
     "adk": "google.adk",
+    "mem0": "mem0",
 }
 
 
