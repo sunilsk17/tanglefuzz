@@ -1,0 +1,271 @@
+{
+ "jitter": 0.001,
+ "rows": [
+  {
+   "entry": "core-lost-update",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 0.7004144600000473
+  },
+  {
+   "entry": "core-read-skew",
+   "runs": 200,
+   "hits": 2,
+   "first": 140,
+   "seconds": 0.9094144759999381
+  },
+  {
+   "entry": "core-write-skew",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 0.9174214889999348
+  },
+  {
+   "entry": "core-refund-before-cancel",
+   "runs": 200,
+   "hits": 87,
+   "first": 1,
+   "seconds": 0.249040253999965
+  },
+  {
+   "entry": "core-retry-double-charge",
+   "runs": 20,
+   "hits": 20,
+   "first": 1,
+   "seconds": 120.15030742500005
+  },
+  {
+   "entry": "core-handoff-race",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 0.7074268119999942
+  },
+  {
+   "entry": "core-resume-duplication",
+   "runs": 200,
+   "hits": 87,
+   "first": 1,
+   "seconds": 0.25199679799993646
+  },
+  {
+   "entry": "core-long-plan-overdraw",
+   "runs": 200,
+   "hits": 0,
+   "first": null,
+   "seconds": 10.194360447999998
+  },
+  {
+   "entry": "core-stale-message-list",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 0.691590581000014
+  },
+  {
+   "entry": "core-noisy-lost-update",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 1.882351784999969
+  },
+  {
+   "entry": "core-approval-revoked",
+   "runs": 200,
+   "hits": 199,
+   "first": 1,
+   "seconds": 0.701910830000088
+  },
+  {
+   "entry": "core-cancel-lost-effect",
+   "runs": 200,
+   "hits": 112,
+   "first": 2,
+   "seconds": 0.2524264269999321
+  },
+  {
+   "entry": "core-early-signal-fan-in",
+   "runs": 200,
+   "hits": 1,
+   "first": 7,
+   "seconds": 1.1599773580001056
+  },
+  {
+   "entry": "core-duplicate-memory",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 0.9372058900000866
+  },
+  {
+   "entry": "lg-toolnode-order",
+   "runs": 200,
+   "hits": 199,
+   "first": 1,
+   "seconds": 2.847724599000003
+  },
+  {
+   "entry": "lg-toolnode-order-sync",
+   "runs": 200,
+   "hits": 184,
+   "first": 1,
+   "seconds": 2.574472750000041
+  },
+  {
+   "entry": "lg-toolnode-order-latency",
+   "runs": 20,
+   "hits": 20,
+   "first": 1,
+   "seconds": 100.42757024199989
+  },
+  {
+   "entry": "lg-max-concurrency",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 2.3665505569999823
+  },
+  {
+   "entry": "lg-command-messages",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 2.366044202000012
+  },
+  {
+   "entry": "lg-parent-commands",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 2.454589102
+  },
+  {
+   "entry": "lg-store-counter",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 2.764758228999881
+  },
+  {
+   "entry": "lg-hitl-resume",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 6.005337928000017
+  },
+  {
+   "entry": "lg-sync-durability-order",
+   "runs": 200,
+   "hits": 163,
+   "first": 1,
+   "seconds": 1.2237299529999746
+  },
+  {
+   "entry": "oa-tool-order",
+   "runs": 200,
+   "hits": 161,
+   "first": 1,
+   "seconds": 1.683731901000101
+  },
+  {
+   "entry": "oa-context-lost-update",
+   "runs": 200,
+   "hits": 194,
+   "first": 1,
+   "seconds": 1.7732914560001518
+  },
+  {
+   "entry": "oa-timeout-lost-effect",
+   "runs": 20,
+   "hits": 20,
+   "first": 1,
+   "seconds": 100.18115074699995
+  },
+  {
+   "entry": "oa-shared-session",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 1.9323486940002113
+  },
+  {
+   "entry": "maf-tool-order",
+   "runs": 200,
+   "hits": 165,
+   "first": 1,
+   "seconds": 1.2133926359999805
+  },
+  {
+   "entry": "maf-superstep-counter",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 1.0187057240000286
+  },
+  {
+   "entry": "maf-stale-fan-in",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 1.5942530760000864
+  },
+  {
+   "entry": "adk-deleted-key",
+   "runs": 200,
+   "hits": 111,
+   "first": 7,
+   "seconds": 2.327267787999972
+  },
+  {
+   "entry": "adk-scalar-merge",
+   "runs": 200,
+   "hits": 78,
+   "first": 1,
+   "seconds": 2.207337839000047
+  },
+  {
+   "entry": "adk-abort-finished-call",
+   "runs": 200,
+   "hits": 0,
+   "first": null,
+   "seconds": 0.7776485649999358
+  },
+  {
+   "entry": "adk-tool-order",
+   "runs": 200,
+   "hits": 157,
+   "first": 1,
+   "seconds": 1.9600123970001277
+  },
+  {
+   "entry": "adk-tool-counter",
+   "runs": 200,
+   "hits": 193,
+   "first": 1,
+   "seconds": 2.109080325999912
+  },
+  {
+   "entry": "adk-parallel-agents",
+   "runs": 200,
+   "hits": 149,
+   "first": 1,
+   "seconds": 2.116379960000131
+  },
+  {
+   "entry": "crew-parallel-listeners",
+   "runs": 200,
+   "hits": 89,
+   "first": 1,
+   "seconds": 1.730607738999879
+  },
+  {
+   "entry": "crew-async-same-agent",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 6.501502171999846
+  }
+ ]
+}

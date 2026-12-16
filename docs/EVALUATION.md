@@ -1,14 +1,14 @@
 # Evaluation
 
-Runs from 16 Dec 2026 on one cloud container (Python 3.13, the framework versions
+Runs from 16 Dec 2026 (ADK, #8039 and CrewAI #7332 entries, RQ3 and RQ5 added later the same day) on one cloud container (Python 3.13, the framework versions
 pinned in `pyproject.toml`, CrewAI in its own environment). All runs use scripted
 models and virtual time; no API calls. Raw outputs are in `bench/results/`; the
 benchmark is described in `bench/README.md`. Research questions follow SCOPE section 6.
 
 ## Setup
 
-- **Benchmark:** AgentSCTBench, 30 bug programs (14 framework-free, 8 LangGraph,
-  4 OpenAI Agents SDK, 3 Agent Framework, 1 CrewAI) and 22 fixed twins.
+- **Benchmark:** AgentSCTBench, 38 bug programs (14 framework-free, 9 LangGraph,
+  4 OpenAI Agents SDK, 3 Agent Framework, 6 Google ADK, 2 CrewAI) and 23 fixed twins.
 - **Strategies:** `fifo` (stock asyncio order, the baseline), `random` (random walk),
   `pct-d2`, `pct-d3` (PCT, depth 2 and 3) and `pos`.
 - **Budget:** per entry and strategy, 20 independent explorations (seeds) of 50
@@ -24,50 +24,65 @@ benchmark is described in `bench/README.md`. Research questions follow SCOPE sec
       --markdown bench/results/all.md
   PYTHONPATH=. uv run python -m bench.overhead --runs 20
   PYTHONPATH=. uv run python -m bench.determinism
+  PYTHONPATH=. uv run python -m bench.stress_eval --json stress.json        # RQ3
+  PYTHONPATH=. uv run python -m bench.evaluate --seeds 10 --schedules 50 --no-twins \
+      --strategies pos@llm,pos@tools,pos@state,pos --json gates.json        # RQ5
   ```
 
 ## RQ1: does it find real bugs?
 
-Five upstream issues reproduce on stock releases (`docs/BUGS.md`): LangGraph #9676
-(root cause #8115), #8517, #9556 and #7129, and OpenAI Agents SDK #5327 (fixed in
-0.24.0). #5327 shows up in about half of POS and PCT schedules and in **0 of 60 FIFO
-runs**, so an ordinary test run never sees it. #9676/#8115 needs thread mode and a race
-point on `PregelLoop.checkpoint_pending_writes`; with them, the first FIFO schedule
-re-runs a node, while the stock stress repro needs a 1 µs switch interval and still hits
-only 34 of 2,000 runs. Further findings (Agent Framework stale fan-in and superstep
-`State` semantics; OpenAI timeout and shared-session behaviour) are in triage in
-`docs/FINDINGS.md`.
+Ten upstream issues reproduce on stock releases (`docs/BUGS.md`):
+
+- **LangGraph:** #9676 (root cause #8115), #8039 (ordering only), #8517, #9556, #7129.
+- **OpenAI Agents SDK:** #5327, fixed in 0.24.0.
+- **Agent Framework:** #9849.
+- **Google ADK:** #7661, and #7958 (closed upstream, still present in 2.16.1).
+- **CrewAI:** #7332 (closed upstream, still present in 1.15.52 and the latest dev build).
+
+Three of them appear in none of the FIFO runs: OpenAI #5327, LangGraph #8039 and ADK
+#7958 (0 of 30 to 60 FIFO runs each), so an ordinary test run never sees them. LangGraph
+#9676/#8115 needs thread mode and a race point on
+`PregelLoop.checkpoint_pending_writes`; with them, the first FIFO schedule re-runs a
+node, while the stock stress repro hits 34 of 2,000 runs at a 1 µs switch interval.
+
+One finding is **new**: ADK applies parallel tool calls' state deltas in call order and
+re-applies only dict and list values, so two serialized increments can be stored as 1
+(FINDINGS A2, confirmed on stock ADK, not reported). Further findings in triage:
+Agent Framework superstep `State` semantics, OpenAI timeout and shared-session
+behaviour (`docs/FINDINGS.md`).
 
 **Replay.** Every failing schedule of every entry was replayed (`bench.determinism`, POS,
-50 schedules per entry): **998 of 998** replayed with the same trace and violation kinds
-(981 in the default environment, 17 for CrewAI). The check also caught one
-nondeterministic benchmark program while it was being built (a transaction named after
-`id(task)`), which was fixed.
+50 schedules per entry): **1,262 of 1,262** replayed with the same trace and violation
+kinds (1,195 in the default environment, 67 for CrewAI). While the benchmark was being
+built, the check also caught one nondeterministic benchmark program (a transaction
+named after `id(task)`), which was fixed.
 
 ## RQ2: which strategy works best?
 
-Full table: `bench/results/all.md`. Summary over all 30 entries:
+Full table: `bench/results/all.md`. Summary over all 38 entries:
 
 | strategy | entries found | mean share of explorations that find the bug | mean schedules to first find | twin false positives |
 |---|---|---|---|---|
-| fifo | 21/30 | 70% | 1.0 | 0 / 22,000 |
-| random | 29/30 | 97% | 1.5 | 0 / 22,000 |
-| pct-d2 | 30/30 | 99% | 2.9 | 0 / 22,000 |
-| pct-d3 | 30/30 | 100% | 2.2 | 0 / 22,000 |
-| pos | 30/30 | 100% | 2.2 | 0 / 22,000 |
+| fifo | 25/38 | 66% | 1.0 | 0 / 23,000 |
+| random | 37/38 | 97% | 1.6 | 0 / 23,000 |
+| pct-d2 | 38/38 | 99% | 2.9 | 0 / 23,000 |
+| pct-d3 | 38/38 | 100% | 2.2 | 0 / 23,000 |
+| pos | 38/38 | 100% | 2.2 | 0 / 23,000 |
 
 Observations:
 
-1. **Stock scheduling misses 9 of 30 bugs**: every tool-effect reordering at equal
-   latencies (LangGraph sync and async, OpenAI, Agent Framework, core), read skew,
-   resume duplication, the early fan-in signal and the long-plan overdraw. This matches 2606.17182's
+1. **Stock scheduling misses 13 of 38 bugs**: every tool-effect reordering at equal
+   latencies (LangGraph sync and async, OpenAI, Agent Framework, ADK, core), LangGraph
+   #8039, ADK #7958 and the scalar-merge finding, read skew, resume duplication, the
+   early fan-in signal and the long-plan overdraw. This matches 2606.17182's
    report that reordering never appears at equal latencies: FIFO is exactly that case.
-2. **Most framework bugs are shallow.** 7 entries fail on every schedule under every
-   strategy, including FIFO (e.g. LangGraph #9556 and #7129, the Agent Framework fan-in).
-   For 12 of the 16 framework entries every controlled strategy finds the bug within
-   two schedules on average; the other four are user-level lost updates (store, run
-   context, shared session, CrewAI Flow state) found within 1.4 to 5.5 schedules on average. Once a test controls
-   the schedule at all, these need little search.
+2. **Most framework bugs are shallow.** Several entries fail on every schedule under
+   every strategy, FIFO included (e.g. LangGraph #9556 and #7129, Agent Framework #9849,
+   CrewAI #7332). Of the first 16 framework entries, 12 are found by every controlled
+   strategy within two schedules on average, and the other four are user-level lost
+   updates found within 1.4 to 5.5. The ADK entries are similar (1.1 to 3.6), except the
+   ParallelAgent counter, where PCT-d2 needs 10.5 schedules on average. Once a test
+   controls the schedule at all, these need little search.
 3. **One entry separates the strategies:** `core-long-plan-overdraw` needs the whole
    12-step plan of one agent to run inside another agent's think step. Random walk never
    finds it in 1,000 schedules; PCT and POS find it in 95 to 100% of explorations,
@@ -78,8 +93,11 @@ Observations:
    PCT-d3 in 100% (6.5); POS and random find it within two schedules. POS
    re-randomises only events that race with the one it ran, so unrelated agents do not
    dilute it.
-5. **No false positives.** 110,000 twin schedules across the five strategies produced
-   no violation of any kind.
+5. **No false positives.** 115,000 twin schedules across the five strategies produced
+   no violation of any kind. (Building the ADK twin showed why twins must be checked
+   against the framework too: a lock around the tool body does not fix the counter,
+   because ADK's merge loses the update anyway. That became finding A2, and the twin
+   uses per-call keys.)
 6. Random walk has the lowest mean time to first find on shallow bugs, as in other
    controlled-testing studies; POS is the most robust overall (found everything, never
    below 100% of explorations), which is why it is the default.
@@ -116,14 +134,56 @@ time would make the ratio meaningless (the retry, latency and timeout entries).
 
 All well under the SCOPE target of 5x for framework programs.
 
+## RQ3: does schedule control beat stress testing?
+
+Baseline: stress mode (`tanglefuzz.stress`, `bench/results/stress.md`). The program
+runs on the stock asyncio loop (or real threads), and each gate becomes a random delay
+of up to 1 ms: many runs with jittered latencies. This baseline is **stronger than plain
+stress testing**, because its delays sit at the same agent-step boundaries that
+tanglefuzz controls. Without them, equal latencies give the stock order, which is the
+FIFO column (25/38). Stress mode gets 200 runs per entry; the three entries that sleep
+on real time get 20.
+
+| | entries found | misses | needs to find a bug | replayable |
+|---|---|---|---|---|
+| stress mode (1 ms jitter at gates) | 36/38 | long-plan overdraw; ADK #7958 (0/200) | 1 to 140 runs | no |
+| POS (controlled) | 38/38 | none | 2.2 schedules on average | yes, every failure |
+
+- Jitter at the right points finds most shallow bugs, often more often per run than
+  POS (it keeps the stock order's lost updates, which FIFO hits every time).
+- It misses what needs a specific preemption: the long-plan overdraw (0/200) and ADK
+  #7958, where the abort must land between one tool's commit and its sibling's
+  completion (0/200; POS finds it in about one schedule in three). Read skew and the early fan-in
+  signal appear in 1 or 2 runs of 200, against 31 to 53% of POS schedules.
+- Cost: real sleeps make stress runs as slow as the program (100 to 120 s for 20 runs
+  of the retry, latency and timeout entries; virtual time runs them in milliseconds).
+- A stress failure is a one-off: it cannot be replayed or shrunk, and a fixed bug
+  cannot be shown fixed on the same schedule.
+
+## RQ5: which gates matter?
+
+POS with only some gate kinds kept as scheduling points (`tf.only_gates`; the rest
+still record), 10 explorations x 50 schedules (`bench/results/gates.md`):
+
+| gates kept | entries found | lost compared with all gates |
+|---|---|---|
+| LLM replies only | 23/38 | every tool reordering, read skew, resume and cancel bugs, LangGraph #8517, #9676 and #8039, ADK scalar merge, run-context and CrewAI lost updates |
+| + tool start/commit | 30/38 | read skew, resume and cancel bugs, LangGraph #8517, #9676 and #8039, run-context and CrewAI lost updates |
+| + state reads/writes | 33/38 | resume duplication, cancel before save, LangGraph #8517 and #8039, run-context lost update |
+| all (+ persistence, route) | 38/38 | none |
+
+Each kind of gate is needed by some bug: tool gates for reordering, state gates for
+read skew and the race-point bugs, persistence gates for resume and durability-order
+bugs, route gates where the interleaving happens inside a tool body. Coarser gating also
+makes some programs fail on every schedule (fewer choice points leave the stock
+order), so "found" at a coarse level can just be FIFO's answer.
+
 ## Not done yet
 
-- **RQ3** (schedule control versus stress testing with random latency jitter): only the
-  anecdotal #9676 comparison above.
-- **RQ5** (gate granularity, checker ablations, Elle cross-check).
 - **RQ6** (do found bugs survive real LLMs): needs API keys and the owner's go-ahead.
 - **RQ7** (task-outcome impact study): stretch goal.
-- External validity runs over each framework's own examples and test suites.
+- Elle cross-check of the dependency-graph checker; external validity runs over each
+  framework's own examples and test suites.
 
 ## Threats to validity
 

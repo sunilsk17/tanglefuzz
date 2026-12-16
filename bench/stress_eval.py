@@ -38,15 +38,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--controlled", default="bench/results/all.json")
     parser.add_argument("--json", dest="json_out")
     parser.add_argument("--markdown", dest="md_out")
+    parser.add_argument("--merge", nargs="+", metavar="JSON", help="combine --json outputs")
     args = parser.parse_args(argv)
-    try:
-        with open(args.controlled) as fh:
-            cells = json.load(fh)["cells"]
-    except FileNotFoundError:
-        cells = []
-    hit = {(c["entry"], c["strategy"]): c["hits"] / c["schedules"] for c in cells}
     rows: list[dict[str, Any]] = []
-    for entry in ENTRIES:
+    if args.merge:
+        by_entry: dict[str, dict[str, Any]] = {}
+        for path in args.merge:
+            with open(path) as fh:
+                for row in json.load(fh)["rows"]:
+                    by_entry[row["entry"]] = row
+        order = {e.id: i for i, e in enumerate(ENTRIES)}
+        rows = sorted(by_entry.values(), key=lambda r: order.get(r["entry"], len(order)))
+    for entry in [] if args.merge else ENTRIES:
         if not entry.id.startswith(args.only):
             continue
         try:
@@ -72,6 +75,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         rows.append(row)
         print(f"{entry.id:28} {len(hits):4}/{runs} first {row['first']} ({seconds:.1f}s)",
               file=sys.stderr)  # fmt: skip
+
+    try:
+        with open(args.controlled) as fh:
+            cells = json.load(fh)["cells"]
+    except FileNotFoundError:
+        cells = []
+    hit = {(c["entry"], c["strategy"]): c["hits"] / c["schedules"] for c in cells}
 
     def pct(x: float | None) -> str:
         return "-" if x is None else f"{x:.0%}"

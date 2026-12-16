@@ -373,6 +373,15 @@ ENTRIES: tuple[Entry, ...] = (
         source="Flow state, sync listeners",
         block_timeout=5,
     ),
+    Entry(
+        "crew-async-same-agent",
+        "crewai",
+        "shared executor",
+        f"{CREW}:async_tasks_same_agent",
+        _k("crash", "G1c"),
+        source="crewAI#7332",
+        block_timeout=5,
+    ),
 )
 
 

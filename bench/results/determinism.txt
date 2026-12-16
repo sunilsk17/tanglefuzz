@@ -20,6 +20,7 @@ lg-command-messages          50/50 failing schedules replay identically
 lg-parent-commands           50/50 failing schedules replay identically
 lg-store-counter             17/17 failing schedules replay identically
 lg-hitl-resume               38/38 failing schedules replay identically
+lg-sync-durability-order     33/33 failing schedules replay identically
 oa-tool-order                41/41 failing schedules replay identically
 oa-context-lost-update       20/20 failing schedules replay identically
 oa-timeout-lost-effect       50/50 failing schedules replay identically
@@ -27,4 +28,15 @@ oa-shared-session            21/21 failing schedules replay identically
 maf-tool-order               41/41 failing schedules replay identically
 maf-superstep-counter        50/50 failing schedules replay identically
 maf-stale-fan-in             50/50 failing schedules replay identically
-total: 981/981
+adk-deleted-key              37/37 failing schedules replay identically
+adk-scalar-merge             24/24 failing schedules replay identically
+adk-abort-finished-call      32/32 failing schedules replay identically
+adk-tool-order               41/41 failing schedules replay identically
+adk-tool-counter             33/33 failing schedules replay identically
+adk-parallel-agents          14/14 failing schedules replay identically
+total: 1195/1195
+crew-parallel-listeners      17/17 failing schedules replay identically
+crew-async-same-agent        50/50 failing schedules replay identically
+total: 67/67
+
+combined total: 1262/1262 (1195 default environment + 67 CrewAI environment)

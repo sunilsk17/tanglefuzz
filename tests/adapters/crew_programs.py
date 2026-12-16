@@ -96,3 +96,21 @@ def persisted_listeners(env: tf.Env) -> None:
     disk = {key: saved.get(key) for key in memory}
     env.invariant(memory == {"left": "L", "right": "R"}, f"in memory {memory}")
     env.invariant(disk == memory, f"persisted {disk}, in memory {memory}")
+
+
+def async_tasks_same_agent(env: tf.Env) -> None:
+    """C4 (#7332): two ``async_execution`` tasks on one agent, then a task that uses
+    both. The agent's single executor refuses the second concurrent invocation."""
+    from crewai import Agent, Crew, Task
+    from crewai.llms.base_llm import BaseLLM
+
+    class Scripted(BaseLLM):
+        def call(self, messages: Any, *args: Any, **kwargs: Any) -> str:
+            tf.gate_sync(tf.GateKind.LLM_DELIVER)
+            return "Thought: I now know the final answer\nFinal Answer: done"
+
+    writer = Agent(role="writer", goal="write", backstory="b", llm=Scripted(model="scripted"))
+    first = Task(description="draft A", expected_output="text", agent=writer, async_execution=True)
+    second = Task(description="draft B", expected_output="text", agent=writer, async_execution=True)
+    merge = Task(description="merge", expected_output="text", agent=writer, context=[first, second])
+    Crew(agents=[writer], tasks=[first, second, merge]).kickoff()

@@ -5,7 +5,7 @@ Finds concurrency bugs in multi-agent AI frameworks by exploring how agent steps
 Multi-agent systems are concurrent programs: agents read and write shared state (graph state, context objects, memory stores, files, external APIs) while LLM calls and tool executions overlap. tanglefuzz takes control of the order in which those steps complete, explores many orderings (systematically and with randomized priority scheduling), and checks each run's history for anomalies such as lost updates, stale reads and tool-effect reordering.
 
 **Status:** milestones M1 to M5 are built: the controller (asyncio and thread mode),
-history checkers, replay, shrinking, a pytest plugin, adapters for four frameworks, and
+history checkers, replay, shrinking, a pytest plugin, adapters for five frameworks, and
 the AgentSCTBench benchmark with its evaluation. See [`docs/STATUS.md`](docs/STATUS.md)
 for the checklist, [`docs/FINDINGS.md`](docs/FINDINGS.md) for everything found so far,
 [`docs/BUGS.md`](docs/BUGS.md) for reproduced upstream issues and
@@ -26,7 +26,7 @@ reported upstream yet.
   `time.time` and the clock are controlled). A failing schedule is saved, replayed twice
   to confirm it, shrunk to its fewest preemptions and turned into a single-file repro.
 - **Uses stock frameworks.** Adapters for LangGraph, the OpenAI Agents SDK, Microsoft
-  Agent Framework and CrewAI add scripted models and gates through public hooks
+  Agent Framework, Google ADK and CrewAI add scripted models and gates through public hooks
   (middleware, tool wrappers, checkpointer and store wrappers), with no forked code.
 
 ## Quick start
@@ -70,9 +70,9 @@ replay command.
 
 ## Benchmark
 
-`bench/` holds AgentSCTBench: 30 programs with known concurrency bugs (14 framework-free
-patterns plus LangGraph, OpenAI Agents SDK, Agent Framework and CrewAI programs), most
-with a fixed twin. `python -m bench.evaluate` compares the strategies; see
+`bench/` holds AgentSCTBench: 38 programs with known concurrency bugs (14 framework-free
+patterns plus LangGraph, OpenAI Agents SDK, Agent Framework, Google ADK and CrewAI
+programs), 23 of them with a fixed twin. `python -m bench.evaluate` compares the strategies; see
 [`bench/README.md`](bench/README.md).
 
 ## Development

@@ -30,3 +30,10 @@ def test_or_and_listeners_fire_once() -> None:
 def test_persisted_state_holds_both_listeners() -> None:
     report = tf.explore(p.persisted_listeners, strategy="random", schedules=20, block_timeout=5)
     assert report.ok, report.summary()
+
+
+def test_async_tasks_on_one_agent_crash() -> None:
+    report = tf.explore(p.async_tasks_same_agent, strategy="random", schedules=10, block_timeout=5)
+    assert report.failures, report.summary()
+    messages = str([v.message for f in report.failures for v in f.violations])
+    assert "Executor is already running" in messages
