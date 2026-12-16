@@ -1,0 +1,259 @@
+"""AgentSCTBench: the registry of benchmark entries.
+
+An entry is a program with a known concurrency bug, the checks that judge it, the
+violation kinds that count as finding *that* bug, and (where an application-level fix
+exists) a twin: the same program fixed, which must never fail. Targets are
+``module:function`` strings, so the registry can be listed without importing any
+framework.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+CORE = "bench.programs.core"
+LG = "tests.adapters.lg_programs"
+OA = "tests.adapters.oa_programs"
+MAF = "tests.adapters.maf_programs"
+CREW = "tests.adapters.crew_programs"
+
+
+@dataclass(frozen=True)
+class Entry:
+    id: str
+    framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "crewai"
+    anomaly: str  # the class from docs/SCOPE.md section 8
+    bug: str  # module:function
+    kinds: frozenset[str]  # any of these in a schedule's violations = bug found
+    twin: str | None = None
+    checks: str = "default"  # "default" or "all" (adds the A6 tool-order check)
+    source: str = ""  # where the bug comes from
+    block_timeout: float | None = None  # thread-mode programs that start real threads
+
+
+def _k(*kinds: str) -> frozenset[str]:
+    return frozenset(kinds)
+
+
+ENTRIES: tuple[Entry, ...] = (
+    # --- framework-free patterns -------------------------------------------------
+    Entry(
+        "core-lost-update",
+        "core",
+        "lost update",
+        f"{CORE}:lost_update",
+        _k("G-single"),
+        f"{CORE}:lost_update_twin",
+        source="Adya G-single",
+    ),
+    Entry(
+        "core-read-skew",
+        "core",
+        "read skew",
+        f"{CORE}:read_skew",
+        _k("G-single", "invariant"),
+        f"{CORE}:read_skew_twin",
+        source="Adya G-single",
+    ),
+    Entry(
+        "core-write-skew",
+        "core",
+        "write skew",
+        f"{CORE}:write_skew",
+        _k("G2"),
+        f"{CORE}:write_skew_twin",
+        source="Adya G2",
+    ),
+    Entry(
+        "core-refund-before-cancel",
+        "core",
+        "tool-effect reordering",
+        f"{CORE}:refund_before_cancel",
+        _k("A6-tool-effect-reordering"),
+        f"{CORE}:refund_before_cancel_twin",
+        checks="all",
+        source="2606.17182 A6",
+    ),
+    Entry(
+        "core-retry-double-charge",
+        "core",
+        "duplicate effect",
+        f"{CORE}:retry_double_charge",
+        _k("duplicate-effect"),
+        f"{CORE}:retry_double_charge_twin",
+        source="retry after timeout",
+    ),
+    Entry(
+        "core-handoff-race",
+        "core",
+        "handoff race",
+        f"{CORE}:handoff_race",
+        _k("G-single", "invariant"),
+        f"{CORE}:handoff_race_twin",
+        source="check-then-act claim",
+    ),
+    Entry(
+        "core-resume-duplication",
+        "core",
+        "resume duplication",
+        f"{CORE}:resume_duplication",
+        _k("duplicate-effect"),
+        f"{CORE}:resume_duplication_twin",
+        source="crash between effect and checkpoint",
+    ),
+    Entry(
+        "core-long-plan-overdraw",
+        "core",
+        "check-then-act over a long plan",
+        f"{CORE}:long_plan_overdraw",
+        _k("invariant"),
+        f"{CORE}:long_plan_overdraw_twin",
+        source="needs one preemption at a specific step",
+    ),
+    # --- LangGraph ---------------------------------------------------------------
+    Entry(
+        "lg-toolnode-order",
+        "langgraph",
+        "tool-effect reordering",
+        f"{LG}:toolnode_pipeline",
+        _k("A6-tool-effect-reordering"),
+        "bench.programs.lg:toolnode_pipeline_twin",
+        checks="all",
+        source="2606.17182 section V-L",
+    ),
+    Entry(
+        "lg-toolnode-order-sync",
+        "langgraph",
+        "tool-effect reordering",
+        f"{LG}:toolnode_pipeline_sync",
+        _k("A6-tool-effect-reordering"),
+        checks="all",
+        source="2606.17182, sync ToolNode",
+        block_timeout=5,
+    ),
+    Entry(
+        "lg-max-concurrency",
+        "langgraph",
+        "concurrency limit ignored",
+        f"{LG}:toolnode_concurrency_cap",
+        _k("invariant"),
+        source="langgraph#8517",
+    ),
+    Entry(
+        "lg-command-messages",
+        "langgraph",
+        "message protocol",
+        f"{LG}:toolnode_command_messages",
+        _k("protocol-tool-results"),
+        source="langgraph#9556",
+    ),
+    Entry(
+        "lg-parent-commands",
+        "langgraph",
+        "lost update (reducer)",
+        f"{LG}:toolnode_parent_commands",
+        _k("invariant"),
+        source="langgraph#7129",
+    ),
+    Entry(
+        "lg-store-counter",
+        "langgraph",
+        "lost update",
+        f"{LG}:store_parallel_counter",
+        _k("G-single"),
+        "bench.programs.lg:store_parallel_counter_twin",
+        source="Store read-modify-write",
+    ),
+    Entry(
+        "lg-hitl-resume",
+        "langgraph",
+        "resume duplication",
+        f"{LG}:hitl_parallel_exit",
+        _k("G-single", "invariant"),
+        source="langgraph#9676 / #8115",
+        block_timeout=5,
+    ),
+    # --- OpenAI Agents SDK ---------------------------------------------------------
+    Entry(
+        "oa-tool-order",
+        "openai-agents",
+        "tool-effect reordering",
+        f"{OA}:tool_reordering",
+        _k("A6-tool-effect-reordering"),
+        "bench.programs.oa:tool_reordering_twin",
+        checks="all",
+        source="parallel function calls",
+    ),
+    Entry(
+        "oa-context-lost-update",
+        "openai-agents",
+        "lost update",
+        f"{OA}:context_lost_update",
+        _k("G-single"),
+        "bench.programs.oa:context_lost_update_twin",
+        source="shared RunContextWrapper",
+    ),
+    Entry(
+        "oa-timeout-lost-effect",
+        "openai-agents",
+        "lost effect",
+        f"{OA}:timeout_drops_finished_call",
+        _k("lost-effect"),
+        source="tool timeout cancels a committed call",
+    ),
+    Entry(
+        "oa-shared-session",
+        "openai-agents",
+        "session interleaving",
+        f"{OA}:two_runs_one_session",
+        _k("invariant"),
+        source="two runs, one Session",
+    ),
+    # --- Microsoft Agent Framework -------------------------------------------------
+    Entry(
+        "maf-tool-order",
+        "agent-framework",
+        "tool-effect reordering",
+        f"{MAF}:agent_tool_reordering",
+        _k("A6-tool-effect-reordering"),
+        "bench.programs.maf:agent_tool_reordering_twin",
+        checks="all",
+        source="parallel function calls",
+    ),
+    Entry(
+        "maf-superstep-counter",
+        "agent-framework",
+        "lost update",
+        f"{MAF}:superstep_counter_with_await",
+        _k("G-single", "invariant"),
+        "bench.programs.maf:superstep_counter_twin",
+        source="superstep State",
+    ),
+    Entry(
+        "maf-stale-fan-in",
+        "agent-framework",
+        "stale message",
+        f"{MAF}:stale_fan_in_on_reuse",
+        _k("invariant"),
+        "bench.programs.maf:stale_fan_in_twin",
+        source="agent-framework#9849 shape",
+    ),
+    # --- CrewAI ------------------------------------------------------------------
+    Entry(
+        "crew-parallel-listeners",
+        "crewai",
+        "lost update",
+        f"{CREW}:parallel_listeners",
+        _k("G-single"),
+        "bench.programs.crew:parallel_listeners_twin",
+        source="Flow state, sync listeners",
+        block_timeout=5,
+    ),
+)
+
+
+def by_id(entry_id: str) -> Entry:
+    for entry in ENTRIES:
+        if entry.id == entry_id:
+            return entry
+    raise KeyError(entry_id)

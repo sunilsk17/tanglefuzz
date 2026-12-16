@@ -62,7 +62,7 @@ packages = ["src/tanglefuzz"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["src", "tests"]
+src = ["src", "tests", "."]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT"]
@@ -70,7 +70,7 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "bench"]
 
 # CrewAI lives in its own environment (see [dependency-groups]); in the default one its
 # imports are missing, so its adapter and programs are checked loosely there
@@ -79,12 +79,13 @@ module = ["crewai", "crewai.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["tanglefuzz.adapters.crewai", "tests.adapters.crew_programs"]
+module = ["tanglefuzz.adapters.crewai", "tests.adapters.crew_programs", "bench.programs.crew"]
 disallow_subclassing_any = false
 disallow_untyped_decorators = false
 warn_unused_ignores = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers -p pytester"
 xfail_strict = true

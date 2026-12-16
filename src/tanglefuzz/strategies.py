@@ -43,6 +43,10 @@ class Strategy(ABC):
     @abstractmethod
     def _choose(self, enabled: list[Event]) -> Event: ...
 
+    def observe(self, steps: int) -> None:
+        """Called after each schedule with its number of scheduling steps."""
+        return None
+
 
 class Fifo(Strategy):
     """Always the oldest pending event. Approximates the framework's default order and
@@ -67,8 +71,10 @@ class PCT(Strategy):
     """Probabilistic Concurrency Testing (Burckhardt et al., ASPLOS 2010).
 
     Each task gets a random priority above ``depth``; the highest-priority task runs.
-    ``depth - 1`` change points are drawn from the first ``max_steps`` steps; at the
-    j-th of them, the running task's priority drops to j, below every initial priority.
+    ``depth - 1`` change points are drawn from the first ``k`` steps; at the j-th of
+    them, the running task's priority drops to j, below every initial priority. ``k`` is
+    ``max_steps`` if given, else the longest schedule seen so far (10 before the first),
+    as the PCT paper estimates it from a run.
     A bug of depth ``d`` is found with probability at least 1 / (n * k**(d-1)) for n
     tasks and k steps. Tasks appear dynamically, so initial priorities are drawn when a
     task is first seen.
@@ -76,24 +82,29 @@ class PCT(Strategy):
 
     name = "pct"
 
-    def __init__(self, depth: int = 3, max_steps: int = 100) -> None:
+    def __init__(self, depth: int = 3, max_steps: int | None = None) -> None:
         super().__init__()
         if depth < 1:
             raise ValueError("depth must be >= 1")
-        if max_steps < 1:
+        if max_steps is not None and max_steps < 1:
             raise ValueError("max_steps must be >= 1")
         self.depth = depth
         self.max_steps = max_steps
+        self._observed = 0
         self._priority: dict[str, float] = {}
         self._change_points: dict[int, int] = {}
 
     def reset(self, seed: int) -> None:
         super().reset(seed)
         self._priority = {}
-        n_points = min(self.depth - 1, self.max_steps)
-        steps = self.rng.sample(range(self.max_steps), n_points)
+        k = self.max_steps or self._observed or 10
+        n_points = min(self.depth - 1, k)
+        steps = self.rng.sample(range(k), n_points)
         # The order of the sample is random, so the labels 1..d-1 are assigned at random.
         self._change_points = {step: label for label, step in enumerate(steps, start=1)}
+
+    def observe(self, steps: int) -> None:
+        self._observed = max(self._observed, steps)
 
     def _priority_of(self, task: str) -> float:
         if task not in self._priority:

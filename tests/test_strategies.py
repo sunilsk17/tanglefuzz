@@ -124,3 +124,13 @@ def test_shrinker_reduces_preemptions() -> None:
     assert {v.kind for v in shrunk.result.violations} == {v.kind for v in failure.violations}
     again = tf.replay(lost_update, shrunk.result.choices, seed=shrunk.result.seed)
     assert again.signature() == shrunk.result.signature()
+
+
+def test_pct_learns_schedule_length() -> None:
+    pct = PCT(depth=2)
+    pct.reset(0)
+    assert all(step < 10 for step in pct._change_points)
+    pct.observe(4)
+    for seed in range(50):
+        pct.reset(seed)
+        assert all(step < 4 for step in pct._change_points)

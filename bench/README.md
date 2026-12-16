@@ -1,0 +1,48 @@
+# AgentSCTBench
+
+A benchmark of concurrency bugs in multi-agent LLM programs, for comparing schedule
+exploration strategies.
+
+Each entry in [`registry.py`](registry.py) has:
+
+- **bug**: a program with a known concurrency bug, as a `module:function` target;
+- **kinds**: the violation kinds that count as finding *that* bug (an unrelated
+  violation does not count);
+- **checks**: `default`, or `all` to add the A6 tool-order check (only for programs
+  whose parallel tool calls are order-dependent);
+- **twin** (where an application-level fix exists): the same program fixed, which must
+  never produce a violation. Twins measure false positives.
+
+| group | entries | programs |
+|---|---|---|
+| core | 8 | [`programs/core.py`](programs/core.py): framework-free patterns (lost update, read skew, write skew, tool reordering, double charge, handoff race, resume duplication, long-plan overdraw) |
+| LangGraph | 7 | `tests/adapters/lg_programs.py`; twins in [`programs/lg.py`](programs/lg.py) |
+| OpenAI Agents SDK | 4 | `tests/adapters/oa_programs.py`; twins in [`programs/oa.py`](programs/oa.py) |
+| Agent Framework | 3 | `tests/adapters/maf_programs.py`; twins in [`programs/maf.py`](programs/maf.py) |
+| CrewAI | 1 | `tests/adapters/crew_programs.py`; twin in [`programs/crew.py`](programs/crew.py) |
+
+Framework entries run against the stock framework releases pinned in `pyproject.toml`;
+docs/FINDINGS.md says which upstream issue each one corresponds to.
+
+## Running
+
+```sh
+PYTHONPATH=. uv run python -m bench.evaluate --seeds 20 --schedules 50 \
+    --json bench/results/main.json --markdown bench/results/main.md
+```
+
+`--only PREFIX` picks entries by id, `--strategies` picks strategies (`fifo`, `random`,
+`pct-d2`, `pct-d3`, `pos`, and the ablations `pct-d2-k100`, `pct-d3-k100`), and
+`--no-twins` skips the twins. The CrewAI entry needs the CrewAI environment:
+
+```sh
+PYTHONPATH=. UV_PROJECT_ENVIRONMENT=.venv-crewai uv run --no-default-groups \
+    --group dev --group crewai python -m bench.evaluate --only crew
+```
+
+Each cell of the output reports, over the explorations: the share that found the bug,
+the mean number of schedules until the first find, and the share of all schedules that
+show the bug. The exit code is 1 if any twin produced a violation.
+
+Results from the last run are in [`results/`](results/) and discussed in
+[docs/EVALUATION.md](../docs/EVALUATION.md).

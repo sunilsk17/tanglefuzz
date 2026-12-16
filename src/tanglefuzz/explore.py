@@ -297,6 +297,7 @@ def explore(
         )
         result.options = dict(strategy_options)
         run += 1
+        strat.observe(len(result.choices))
         traces.add(tuple(result.choices))
         if result.failed:
             if verify:
