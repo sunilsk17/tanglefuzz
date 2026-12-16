@@ -8,13 +8,23 @@ import pytest
 from bench import evaluate
 from bench.registry import ENTRIES, by_id
 
-HAVE_CREWAI = importlib.util.find_spec("crewai") is not None
+MODULES = {
+    "core": "asyncio",
+    "langgraph": "langgraph",
+    "openai-agents": "agents",
+    "agent-framework": "agent_framework",
+    "crewai": "crewai",
+}
+
+
+def installed(framework: str) -> bool:
+    return importlib.util.find_spec(MODULES[framework]) is not None
 
 
 def test_registry_ids_are_unique_and_targets_resolve() -> None:
     assert len({e.id for e in ENTRIES}) == len(ENTRIES)
     for entry in ENTRIES:
-        if entry.framework == "crewai" and not HAVE_CREWAI:
+        if not installed(entry.framework):
             continue
         assert callable(evaluate.load(entry.bug))
         if entry.twin:

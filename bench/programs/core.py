@@ -393,9 +393,9 @@ async def _noisy(env: tf.Env, *, locked: bool) -> None:
     state = env.state("crm", {"credits": 0, **{f"note{i}": 0 for i in range(4)}})
     lock = asyncio.Lock()
 
-    async def bump() -> None:
+    async def bump(name: str) -> None:
         async with lock if locked else contextlib.nullcontext():
-            with tf.transaction(f"bump-{id(asyncio.current_task())}"):
+            with tf.transaction(f"bump-{name}"):
                 n = await state.get("credits")
                 await _think()
                 await state.set("credits", n + 1)
@@ -405,7 +405,9 @@ async def _noisy(env: tf.Env, *, locked: bool) -> None:
             with tf.transaction(f"noise-{i}-{step}"):
                 await state.set(f"note{i}", await state.get(f"note{i}") + 1)
 
-    await asyncio.gather(*(noise(i) for i in range(2)), bump(), *(noise(i) for i in (2, 3)), bump())
+    await asyncio.gather(
+        *(noise(i) for i in range(2)), bump("a"), *(noise(i) for i in (2, 3)), bump("b")
+    )
     n = state.snapshot()["credits"]
     env.invariant(n == 2, f"credits={n}")
 
