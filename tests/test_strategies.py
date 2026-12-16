@@ -110,3 +110,17 @@ def test_make_strategy_passes_options_and_rejects_unknown() -> None:
     assert (pct.depth, pct.max_steps) == (2, 10)
     with pytest.raises(ValueError, match="unknown strategy"):
         make_strategy("chaos")
+
+
+def test_shrinker_reduces_preemptions() -> None:
+    import tanglefuzz as tf
+    from tanglefuzz.shrink import shrink
+    from tests.test_core import lost_update
+
+    report = tf.explore(lost_update, strategy="random", schedules=50, seed=5)
+    failure = report.failures[0]
+    shrunk = shrink(lost_update, failure)
+    assert shrunk.preemptions_after <= shrunk.preemptions_before
+    assert {v.kind for v in shrunk.result.violations} == {v.kind for v in failure.violations}
+    again = tf.replay(lost_update, shrunk.result.choices, seed=shrunk.result.seed)
+    assert again.signature() == shrunk.result.signature()

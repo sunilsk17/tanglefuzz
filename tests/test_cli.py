@@ -47,3 +47,27 @@ def test_run_clean_program(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     )
     assert code == 0
     assert "no violations" in capsys.readouterr().out
+
+
+def test_shrink_and_repro(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import subprocess
+    import sys
+
+    code = main(
+        ["run", "tests.test_core:lost_update", "--strategy", "random", "--seed", "3",
+         "--schedules", "50", "--out", str(tmp_path)]
+    )  # fmt: skip
+    assert code == 1
+    (saved,) = tmp_path.glob("failure-*.json")
+    assert main(["shrink", str(saved)]) == 1
+    out = capsys.readouterr().out
+    assert "preemption" in out
+    shrunk = saved.with_suffix(".shrunk.json")
+    assert main(["replay", str(shrunk)]) == 1
+    script = tmp_path / "repro_lost_update.py"
+    assert main(["repro", str(shrunk), "-o", str(script)]) == 0
+    run = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, cwd=Path.cwd(), check=False
+    )
+    assert run.returncode == 1, run.stderr
+    assert "lost update" in run.stdout

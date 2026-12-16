@@ -165,6 +165,35 @@ class Replay(Strategy):
         raise LookupError(f"step {self.step}: event {wanted} is not enabled (enabled: {ids})")
 
 
+class Guided(Strategy):
+    """Follow a plan of event ids where it applies and take the oldest event otherwise.
+    The shrinker uses it to drop scheduling decisions: a ``None`` entry (or a planned
+    event that is not enabled) falls back to FIFO. ``preemptions`` counts the steps
+    where the choice was not the oldest enabled event."""
+
+    name = "guided"
+
+    def __init__(self, plan: Sequence[int | None]) -> None:
+        super().__init__()
+        self.plan = list(plan)
+        self.preemptions: list[int] = []
+
+    def reset(self, seed: int) -> None:
+        super().reset(seed)
+        self.preemptions = []
+
+    def _choose(self, enabled: list[Event]) -> Event:
+        chosen = enabled[0]
+        if self.step < len(self.plan) and self.plan[self.step] is not None:
+            for event in enabled:
+                if event.id == self.plan[self.step]:
+                    chosen = event
+                    break
+        if chosen is not enabled[0]:
+            self.preemptions.append(self.step)
+        return chosen
+
+
 _STRATEGIES: dict[str, type[Strategy]] = {cls.name: cls for cls in (Fifo, RandomWalk, PCT, POS)}
 
 
