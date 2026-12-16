@@ -24,6 +24,7 @@ from tanglefuzz.controller import (
 from tanglefuzz.events import Event, GateKind, History, Op, OpType
 from tanglefuzz.explore import Env, Report, ScheduleResult, explore, replay, run_schedule
 from tanglefuzz.objects import Budget, SharedState
+from tanglefuzz.predict import PredictionReport, predict
 from tanglefuzz.search import DPOR, Cover, Coverage
 from tanglefuzz.serial import OutcomeOracle, Serial, unit
 from tanglefuzz.strategies import (
@@ -56,6 +57,7 @@ __all__ = [
     "Op",
     "OpType",
     "OutcomeOracle",
+    "PredictionReport",
     "RandomWalk",
     "Replay",
     "Report",
@@ -76,6 +78,7 @@ __all__ = [
     "gate_sync",
     "make_strategy",
     "only_gates",
+    "predict",
     "replay",
     "run_schedule",
     "session",

@@ -4,6 +4,7 @@ tanglefuzz run module:program [--strategy pos] [--schedules 500] [--seed 0] [--s
 tanglefuzz replay runs/failure-pos-3.json [--target module:program]
 tanglefuzz shrink runs/failure-pos-3.json [-o shrunk.json]
 tanglefuzz repro runs/failure-pos-3.json -o repro_lost_update.py
+tanglefuzz predict module:program [--seed 0] [--max-replays N] [--out runs]
 """
 
 from __future__ import annotations
@@ -79,6 +80,17 @@ def build_parser() -> argparse.ArgumentParser:
     rpo.add_argument("schedule", type=Path)
     rpo.add_argument("-o", "--out", type=Path, required=True)
     rpo.add_argument("--target")
+
+    prd = sub.add_parser(
+        "predict", help="predict races from one FIFO run and confirm each by a replay"
+    )
+    prd.add_argument("target", help="module:function taking an Env")
+    prd.add_argument("--seed", type=int, default=0)
+    prd.add_argument("--max-replays", type=int, default=None, help="default: all candidates")
+    prd.add_argument("--max-steps", type=int, default=10_000)
+    prd.add_argument("--check-order", action="store_true", help="also check tool-effect order")
+    prd.add_argument("--out", type=Path, default=Path("runs"), help="where schedule files go")
+    prd.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
     return parser
 
 
@@ -210,10 +222,39 @@ def _repro(args: argparse.Namespace) -> int:
     return 0
 
 
+def _predict(args: argparse.Namespace) -> int:
+    from tanglefuzz.predict import predict
+
+    program = _target(args.target)
+    report = predict(
+        program,
+        seed=args.seed,
+        checks=_checks(args),
+        max_replays=args.max_replays,
+        max_steps=args.max_steps,
+        block_timeout=args.block_timeout,
+    )
+    for confirmation in report.harmful:
+        confirmation.result.target = args.target
+        if args.check_order:
+            confirmation.result.options["checks"] = "all"
+    report.save(args.out)
+    print(report.describe())
+    if report.harmful:
+        print(f"replay one with: tanglefuzz replay {report.harmful[0].path}")
+    return 1 if report.harmful else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    commands = {"run": _run, "replay": _replay, "shrink": _shrink, "repro": _repro}
+    commands = {
+        "run": _run,
+        "replay": _replay,
+        "shrink": _shrink,
+        "repro": _repro,
+        "predict": _predict,
+    }
     if args.command not in commands:
         parser.print_help()
         return 0
