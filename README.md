@@ -6,7 +6,10 @@ Multi-agent systems are concurrent programs: agents read and write shared state 
 
 **Status:** milestones M1 to M5 are built: the controller (asyncio and thread mode),
 history checkers, replay, shrinking, a pytest plugin, adapters for five frameworks, and
-the AgentSCTBench benchmark with its evaluation. See [`docs/STATUS.md`](docs/STATUS.md)
+the AgentSCTBench benchmark with its evaluation. A second extension added
+partial-order-reduced and coverage-guided search, protocol oracles, an
+outcome-serializability oracle, and adapters for the MCP Python SDK and mem0 memory
+stores (`docs/features/`). See [`docs/STATUS.md`](docs/STATUS.md)
 for the checklist, [`docs/FINDINGS.md`](docs/FINDINGS.md) for everything found so far,
 [`docs/BUGS.md`](docs/BUGS.md) for reproduced upstream issues and
 [`docs/EVALUATION.md`](docs/EVALUATION.md) for the strategy comparison. Nothing has been
@@ -19,26 +22,35 @@ reported upstream yet.
   virtual time waits until every task is parked, then a strategy picks which one goes
   next: FIFO (stock asyncio order), random walk, PCT or POS. Synchronous code (thread
   pools, locks, queues, `time.sleep`) runs under the same control in thread mode.
+- **Searches smartly.** `dpor` (Source-DPOR with sleep sets over gate footprints) skips
+  schedules that only reorder independent steps and reports when the space is exhausted;
+  `cover` steers toward new reads-from pairs and races. Every report carries coverage.
 - **Checks the history.** Adya-style dependency-graph checks (G0, G1a/b/c, G-single,
   G2), stale reads, tool-effect reordering (A6), and an effect ledger that compares the
   effects tools committed with what was persisted (duplicate and lost effects).
+  Protocol oracles check approval integrity, budgets, tenant isolation, exactly-once
+  request/response with final cancels, and (opt-in) session guarantees
+  (`tf.session`, `tf.tenant`). The outcome oracle (`outcome_check=True`) asks whether a
+  run's declared outcome matches some serial execution of its units, which catches
+  bugs on uninstrumented state.
 - **Replays and shrinks.** Every run is deterministic from its seed (random, `uuid4`,
   `time.time` and the clock are controlled). A failing schedule is saved, replayed twice
   to confirm it, shrunk to its fewest preemptions and turned into a single-file repro.
 - **Uses stock frameworks.** Adapters for LangGraph, the OpenAI Agents SDK, Microsoft
-  Agent Framework, Google ADK and CrewAI add scripted models and gates through public hooks
+  Agent Framework, Google ADK, CrewAI, the MCP Python SDK and mem0 add scripted models and gates through public hooks
   (middleware, tool wrappers, checkpointer and store wrappers), with no forked code.
 
 ## Install
 
 ```bash
 pip install tanglefuzz                    # core: no dependencies
-pip install 'tanglefuzz[langgraph]'       # or openai-agents, agent-framework, adk, crewai
-pip install 'tanglefuzz[all]'             # every framework except CrewAI
+pip install 'tanglefuzz[langgraph]'       # or openai-agents, agent-framework, adk, mcp,
+                                          # memory (mem0 + FAISS), crewai
+pip install 'tanglefuzz[all]'             # LangGraph, OpenAI Agents, Agent Framework, ADK, MCP
 ```
 
 CrewAI needs `openai<3` and the OpenAI Agents SDK needs `openai>=3`, so install CrewAI in
-its own environment. Python 3.11 or newer. The package is not on PyPI yet: install from
+its own environment (CrewAI also needs `mcp<2`, and mem0 a different protobuf). Python 3.11 or newer. The package is not on PyPI yet: install from
 a checkout with `pip install '.[langgraph]'`.
 
 ## Quick start
@@ -82,9 +94,9 @@ replay command.
 
 ## Benchmark
 
-`bench/` holds AgentSCTBench: 40 programs with known concurrency bugs (14 framework-free
-patterns plus LangGraph, OpenAI Agents SDK, Agent Framework, Google ADK and CrewAI
-programs), 24 of them with a fixed twin. `python -m bench.evaluate` compares the strategies; see
+`bench/` holds AgentSCTBench: 55 programs with known concurrency bugs (19 framework-free
+patterns plus LangGraph, OpenAI Agents SDK, Agent Framework, Google ADK, CrewAI, MCP and
+mem0 programs), 37 of them with a fixed twin. `python -m bench.evaluate` compares the strategies; see
 [`bench/README.md`](bench/README.md).
 
 ## Development
@@ -107,6 +119,8 @@ uv run mypy
 - `bench/`: AgentSCTBench and the evaluation scripts.
 - `repros/`: stand-alone reproductions on stock frameworks, without tanglefuzz.
 - `docs/upstream/`: draft upstream reports (not posted).
+- `docs/features/`: design and results of the search strategies, oracles and the MCP and mem0 adapters.
+- `docs/research/horizons/`: research directions beyond the current roadmap.
 - `docs/STATUS.md`, `docs/FINDINGS.md`, `docs/BUGS.md`, `docs/EVALUATION.md`: progress and results.
 - `docs/research/agentic-ai-frontier-directions.md`: the landscape report that led to this project.
 - `docs/research/frontier-notes/`: source notes behind that report.

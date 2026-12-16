@@ -180,6 +180,44 @@ bugs, route gates where the interleaving happens inside a tool body. Coarser gat
 makes some programs fail on every schedule (fewer choice points leave the stock
 order), so "found" at a coarse level can just be FIFO's answer.
 
+## Extension 2: search, oracles and two new adapters
+
+The benchmark grew to 55 entries (37 with a twin): 5 core protocol-oracle pairs
+(approval race, budget overdraw by fan-out, cross-tenant leak, read-your-writes
+regression, cancel racing completion), 4 MCP and 6 mem0 entries. 3 explorations x 50
+schedules per cell, all strategies (`bench/results/extension2.md`; CrewAI in its own
+environment):
+
+| strategy | entries found (52 + 3 CrewAI) | mean schedules to first find | twin false positives |
+|---|---|---|---|
+| fifo | 34 + 1 | 1.0 | 0/5400 |
+| random | 51 + 3 | 1.7 | 0/5400 |
+| pct-d3 | 52 + 3 | 2.6 | 0/5400 |
+| pos | 52 + 3 | 2.4 | 0/5400 |
+| dpor | 52 + 3 | 1.9 | 0/5400 |
+| cover | 52 + 3 | 2.4 | 0/5400 |
+
+- **dpor** finds every entry and needs the fewest schedules on average. Its per-schedule
+  hit rates are low by design (one schedule per equivalence class) and it is
+  deterministic, so its seeds repeat. On independent steps it prunes hard (1 of 6
+  schedules for two agents on separate keys, 184 of 1,080 on the fan-in) and it proves
+  13 of the 14 older core twins clean outright. LLM and tool steps are treated as
+  dependent on everything, so framework programs get little reduction. The merged run
+  found a soundness gap: a step that cancels a pending event was not backtracked to, so
+  `dpor` pruned the ADK #7958 abort race. Fixed with the disabling rule and a
+  regression test (`docs/features/search.md`).
+- **cover** matches POS and has higher hit rates on state races (replaying and
+  flipping known races).
+- **Protocol oracles** name the violated property where the older checkers saw nothing
+  (approval, read-your-writes and cancel bugs) or only a generic cycle (budget, tenant).
+  They are silent on all older programs and twins (`docs/features/oracles.md`).
+- **Outcome oracle alone** finds 11 of the 14 older core bugs with 0 twin false
+  positives. The 3 misses are bugs whose wrong outcome is itself a serial outcome
+  (tool order, a single-agent retry, a crash before a checkpoint). On framework
+  programs with outcomes derived from history and sampled serial sets it finds 8 of 23,
+  which is weak; real use needs explicit `tf.unit` marks
+  (`docs/features/outcome-oracle.md`).
+
 ## Not done yet
 
 - **RQ6** (do found bugs survive real LLMs): skipped by the owner's decision. Every

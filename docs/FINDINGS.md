@@ -63,4 +63,24 @@ All runs use scripted models (no API calls) and virtual time.
 
 Of the CrewAI corpus issues in SCOPE, #7332 is C4 and #8667 is C5. #4137 (sync outputs replaced by async ones) and #5141 (shared LLM stop words) were fixed in May 2026 (PRs #5698, #5689) and were not attempted on old releases. #4168 (token deltas measured outside the task thread) was closed by the stale bot and is not attempted: it needs token accounting, which the scripted models here do not produce.
 
+## MCP Python SDK 2.3.0 (in-process client and server; details in `docs/features/mcp-adapter.md`)
+
+| # | What | Status | Kind | Program | How it shows up |
+|---|---|---|---|---|---|
+| P1 | [#3747](https://github.com/modelcontextprotocol/python-sdk/issues/3747) progress callbacks run as unawaited tasks: out of order and after `call_tool()` returns (closed upstream 2026-12-14, after 2.3.0) | **Reproduced on 2.3.0** | schedule-dependent (0/50 FIFO; POS 58% of schedules) | `tests/adapters/mcp_programs.py::progress_after_result`, twin; `repros/mcp_protocol_races.py` | `['progress 1', 'progress 3', 'returned', 'progress 2']`. |
+| P2 | [#3807](https://github.com/modelcontextprotocol/python-sdk/issues/3807) a cancel for `"7"` cancels request `7` (closed upstream 2026-12-11, after 2.3.0) | **Reproduced on 2.3.0** | deterministic | `cancel_hits_other_id`, twin | New `cancel-wrong-target` check: `_in_flight` is keyed by the coerced id. |
+| P3 | [#2655](https://github.com/modelcontextprotocol/python-sdk/issues/2655) Streamable HTTP: a reused request id overwrites the first request's response slot (open) | **Reproduced on 2.3.0** | FIFO always; POS 75% | `reused_id_over_http`, twin | One caller gets nothing, or the other caller's result. |
+| P4 | [#2416](https://github.com/modelcontextprotocol/python-sdk/issues/2416) cancel racing completion kills the server (open) | **Fixed in 2.x; reproduced on 1.30.0** (latest 1.x) | deterministic on 1.30.0 | `cancel_races_completion` (2.x, clean in 90 schedules); `repros/mcp_v1_cancel_race.py` | 1.30.0: `AssertionError: Request already responded to` escapes the server's task group. |
+| P5 | Cross-client leak (CVE-2026-25536 pattern, TypeScript SDK) | **Not present** in Python's normal sharing patterns | — | `shared_server_isolation`, `shared_http_manager_isolation` | Clean in 60 POS/PCT schedules each; Python builds a dispatcher per connection. |
+
+## mem0 2.2.1 with FAISS 1.16.1 (scripted LLM, fake embedder; details in `docs/features/memory-adapter.md`)
+
+| # | What | Status | Kind | Program | How it shows up |
+|---|---|---|---|---|---|
+| ME1 | [#6515](https://github.com/mem0ai/mem0/issues/6515) check-then-write in `add()` makes duplicate memories (open) | **Reproduced on 2.2.1** | FIFO always | `tests/adapters/mem0_programs.py::duplicate_add` (+ thread variant), twin | Two identical adds store the fact twice; `G-single` on the user's scope key. Also with plain `asyncio.gather` (`repros/mem0_races.py`). |
+| ME2 | [#8254](https://github.com/mem0ai/mem0/issues/8254) concurrent partial updates restore stale text or drop metadata (open) | **Reproduced on 2.2.1** | FIFO always | `partial_updates` (+ thread variant), twin | `G-single` lost update on the memory. |
+| ME3 | [#8252](https://github.com/mem0ai/mem0/issues/8252) FAISS concurrent inserts swap ids (open) | **Reproduced on 2.2.1** | schedule-dependent, thread mode only (0 FIFO) | `faiss_insert_swap`, twin | A search for one memory returns the other. |
+| ME4 | Concurrent `update()` of one memory on FAISS raises `ValueError: Vector ... not found` | **New, confirmed on stock mem0, not reported** (no matching issue found) | FIFO with stock `AsyncMemory` | `partial_updates_threads`; `repros/mem0_races.py` part 2 | FAISS `update` is `delete` then `insert` without a lock; the other update finds the memory missing in between. |
+| — | Two agents merge facts into one profile memory | Detected as designed | FIFO always | `profile_lost_update`, twin (lock per user) | One fact is lost; mem0 documents no isolation for `update()`. |
+
 Tooling fixes found on the way (thread mode: an event loop inside a controlled thread parks in its selector and keeps virtual time; timeouts are not recorded as choices; abandoned executor futures are cancelled; deadlock reports name what each thread waits on). Earlier: a task cancelled while parked at a gate stayed schedulable (crashed with `InvalidStateError`); crash violations now carry the traceback; the effect ledger now also applies when the persisted snapshot is empty; a tool cancelled mid-flight is recorded as indeterminate (`info`), not failed.
