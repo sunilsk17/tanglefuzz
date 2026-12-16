@@ -252,15 +252,45 @@ class ControllerBase:
             **_tags(),
         )
 
-    def write(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
-        """Record a write and return its unique write id."""
-        self._next_write += 1
-        write_id = f"w{self._next_write}"
+    def write(
+        self,
+        key: str,
+        value: Any = None,
+        *,
+        txn: str | None = None,
+        write_id: str | None = None,
+    ) -> str:
+        """Record a write (the installation of a new version of ``key``) and return its
+        unique write id. Pass the id :meth:`write_issued` returned to install a write
+        that was issued earlier, possibly by another task."""
+        if write_id is None:
+            self._next_write += 1
+            write_id = f"w{self._next_write}"
         self._versions[key] = write_id
         self.history.record(
             self.task_name(),
             OpType.OK,
             "write",
+            key=key,
+            value=value,
+            write_id=write_id,
+            txn=txn or self.txn(),
+            **_tags(),
+        )
+        return write_id
+
+    def write_issued(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
+        """Record that the current session issued a write of ``key`` that is installed
+        later (an asynchronous or replicated store), and return its write id. Install it
+        with ``write(key, value, write_id=...)``. The session guarantees then use the
+        issue point for session order and the install point for version order, which
+        is what makes monotonic writes and writes-follow-reads checkable."""
+        self._next_write += 1
+        write_id = f"w{self._next_write}"
+        self.history.record(
+            self.task_name(),
+            OpType.INVOKE,
+            "write-issue",
             key=key,
             value=value,
             write_id=write_id,
@@ -339,26 +369,35 @@ class ControllerBase:
         such observation is the budget's final value."""
         self._protocol(OpType.INFO, "budget", budget, balance=value)
 
-    def request_sent(self, request_id: str) -> None:
-        """A JSON-RPC style request with this id was sent."""
-        self._protocol(OpType.INVOKE, "rpc", request_id, event="request")
+    def _rpc(self, type: OpType, request_id: str, event: str, conn: str | None) -> None:
+        if conn is None:
+            self._protocol(type, "rpc", request_id, event=event)
+        else:
+            self._protocol(type, "rpc", request_id, event=event, conn=conn)
 
-    def response_received(self, request_id: str) -> None:
+    def request_sent(self, request_id: str, conn: str | None = None) -> None:
+        """A JSON-RPC style request with this id was sent. ``conn`` scopes the id to one
+        connection (client, transport, session): ids are matched as ``(conn, id)``, so
+        two connections may reuse the same id. Pass the same ``conn`` to every helper
+        for that request."""
+        self._rpc(OpType.INVOKE, request_id, "request", conn)
+
+    def response_received(self, request_id: str, conn: str | None = None) -> None:
         """A response for ``request_id`` was delivered to the caller."""
-        self._protocol(OpType.OK, "rpc", request_id, event="response")
+        self._rpc(OpType.OK, request_id, "response", conn)
 
-    def cancel_sent(self, request_id: str) -> None:
+    def cancel_sent(self, request_id: str, conn: str | None = None) -> None:
         """The caller asked to cancel ``request_id``."""
-        self._protocol(OpType.INFO, "rpc", request_id, event="cancel")
+        self._rpc(OpType.INFO, request_id, "cancel", conn)
 
-    def cancel_acked(self, request_id: str) -> None:
+    def cancel_acked(self, request_id: str, conn: str | None = None) -> None:
         """The cancellation of ``request_id`` was acknowledged: it is final, no response
         for it may be delivered afterwards."""
-        self._protocol(OpType.INFO, "rpc", request_id, event="cancel-ack")
+        self._rpc(OpType.INFO, request_id, "cancel-ack", conn)
 
-    def request_cancelled(self, request_id: str) -> None:
+    def request_cancelled(self, request_id: str, conn: str | None = None) -> None:
         """The handler of ``request_id`` was actually aborted (the effect of a cancel)."""
-        self._protocol(OpType.FAIL, "rpc", request_id, event="cancelled")
+        self._rpc(OpType.FAIL, request_id, "cancelled", conn)
 
 
 class Controller(ControllerBase):
@@ -463,7 +502,9 @@ def transaction(label: str) -> Iterator[None]:
 @contextlib.contextmanager
 def session(name: str) -> Iterator[None]:
     """Tag the ops recorded inside the block with session ``name``: the session
-    guarantees (read-your-writes, monotonic reads) are checked per session."""
+    guarantees (read-your-writes, monotonic reads, monotonic writes,
+    writes-follow-reads) are checked per session. Threads started inside the block in
+    thread mode inherit the tag."""
     token = _session.set(name)
     try:
         yield
@@ -474,7 +515,8 @@ def session(name: str) -> Iterator[None]:
 @contextlib.contextmanager
 def tenant(name: str) -> Iterator[None]:
     """Tag the ops recorded inside the block with tenant ``name``: data written under
-    one tenant must never be read under another."""
+    one tenant must never be read under another. Threads started inside the block in
+    thread mode inherit the tag."""
     token = _tenant.set(name)
     try:
         yield

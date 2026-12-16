@@ -8,7 +8,9 @@ serialization graph is built without inference.
 History conventions (written by :class:`~tanglefuzz.controller.Controller`):
 
 - ``f="read"``: ``key``, ``write_id`` = version read (None for the initial value)
-- ``f="write"``: ``key``, ``write_id`` = new version
+- ``f="write"``: ``key``, ``write_id`` = new version (installed)
+- ``f="write-issue"``: ``key``, ``write_id`` = a version a session issued; its
+  ``f="write"`` op (same ``write_id``) records when it was installed
 - ``f="tool"``: ``key`` = call id; ``invoke`` at start, ``ok``/``fail`` at commit;
   ``value`` holds ``name`` and optionally ``batch`` and ``index`` (issue order)
 - ``f="persist"``: ``key`` = call id present in persisted history
@@ -357,27 +359,42 @@ def _value(op: Op) -> dict[str, Any]:
 
 
 def session_guarantees(history: History) -> list[Violation]:
-    """Read-your-writes and monotonic reads per session (Terry et al. 1994), per key.
+    """The four session guarantees of Terry et al. 1994, per session and per key.
 
-    The version order of a key is the order in which its writes were recorded. Let
-    ``pos(v)`` be the position of version ``v`` in that order (-1 for the initial value).
-    For every op tagged with session ``s`` that reads version ``v`` of key ``k``:
+    The version order of a key is the order in which its writes were *installed*
+    (recorded with ``f="write"``). Let ``pos(v)`` be the position of version ``v`` in
+    that order (-1 for the initial value). The *session order* is the order in which a
+    session issued its ops: a write's place in it is its ``f="write-issue"`` op
+    (``ControllerBase.write_issued``) if it has one, else its ``f="write"`` op. For a
+    session ``s`` and a key ``k``:
 
-    - read-your-writes: ``pos(v) >= pos(w)`` for the latest write ``w`` of ``k`` recorded
-      earlier in session ``s``;
-    - monotonic reads: ``pos(v) >= pos(u)`` for every version ``u`` of ``k`` read
-      earlier in session ``s``.
+    - read-your-writes: a read of ``v`` has ``pos(v) >= pos(w)`` for every write ``w``
+      of ``k`` that ``s`` issued earlier;
+    - monotonic reads: a read of ``v`` has ``pos(v) >= pos(u)`` for every version ``u``
+      of ``k`` that ``s`` read earlier;
+    - monotonic writes: a write ``w`` has ``pos(w) > pos(u)`` for every write ``u`` of
+      ``k`` that ``s`` issued earlier;
+    - writes-follow-reads: a write ``w`` has ``pos(w) > pos(u)`` for every version ``u``
+      of ``k`` that ``s`` read earlier.
 
-    Ops without a session tag are never checked. One violation is reported per
-    (session, key, guarantee).
+    Without ``write_issued`` ops, writes are installed in session order and the last
+    two hold trivially. Ops without a session tag are never checked; versions that were
+    never installed are skipped. One violation is reported per (session, key,
+    guarantee).
     """
     position: dict[str, int] = {}
     counts: dict[str, int] = defaultdict(int)
+    issued: set[str] = set()
     for op in history:
-        if op.f == "write" and op.key is not None and op.write_id is not None:
+        if op.key is None or op.write_id is None:
+            continue
+        if op.f == "write" and op.write_id not in position:
             position[op.write_id] = counts[op.key]
             counts[op.key] += 1
-    wrote: dict[tuple[str, str], tuple[int, int]] = {}  # (session, key) -> (pos, op index)
+        elif op.f == "write-issue":
+            issued.add(op.write_id)
+    # (session, key) -> highest (pos, op index) written / read so far in session order
+    wrote: dict[tuple[str, str], tuple[int, int]] = {}
     seen: dict[tuple[str, str], tuple[int, int]] = {}
     reported: set[tuple[str, str, str]] = set()
     out: list[Violation] = []
@@ -387,19 +404,46 @@ def session_guarantees(history: History) -> list[Violation]:
             reported.add((kind, s, k))
             out.append(Violation(kind, f"session {s}: {message}", ops))
 
+    def raise_to(
+        table: dict[tuple[str, str], tuple[int, int]], slot: Any, pos: int, i: int
+    ) -> None:
+        if slot not in table or pos > table[slot][0]:
+            table[slot] = (pos, i)
+
     for op in history:
         if op.session is None or op.key is None:
             continue
         slot = (op.session, op.key)
-        if op.f == "write" and op.write_id is not None:
-            wrote[slot] = (position[op.write_id], op.index)
+        if op.f == "write-issue" or (op.f == "write" and op.write_id not in issued):
+            if op.write_id is None or op.write_id not in position:
+                continue  # never installed: nothing to compare
+            pos = position[op.write_id]
+            if slot in wrote and pos < wrote[slot][0]:
+                report(
+                    "session-monotonic-writes",
+                    op.session,
+                    op.key,
+                    f"write {op.write_id} of {op.key!r} was installed before an earlier write "
+                    "of the same session",
+                    (wrote[slot][1], op.index),
+                )
+            if slot in seen and pos <= seen[slot][0]:
+                report(
+                    "session-writes-follow-reads",
+                    op.session,
+                    op.key,
+                    f"write {op.write_id} of {op.key!r} was installed before a version the "
+                    "session had read",
+                    (seen[slot][1], op.index),
+                )
+            raise_to(wrote, slot, pos, op.index)
         elif op.f == "read":
             if op.write_id is None:
                 pos = -1
             elif op.write_id in position:
                 pos = position[op.write_id]
             else:
-                continue  # a version this history never wrote: nothing to compare
+                continue  # a version this history never installed: nothing to compare
             version = op.write_id or "initial"
             if slot in wrote and pos < wrote[slot][0]:
                 report(
@@ -417,8 +461,7 @@ def session_guarantees(history: History) -> list[Violation]:
                     f"read {op.key!r} version {version}, older than a version it read before",
                     (seen[slot][1], op.index),
                 )
-            if slot not in seen or pos > seen[slot][0]:
-                seen[slot] = (pos, op.index)
+            raise_to(seen, slot, pos, op.index)
     return out
 
 
@@ -507,20 +550,24 @@ def approval_integrity(history: History) -> list[Violation]:
 
 
 def budget_invariant(history: History) -> list[Violation]:
-    """Shared numeric budgets never go negative, and debits add up.
+    """Shared numeric budgets never go negative, and every recorded balance adds up.
 
     For a budget opened with initial value ``I`` and debits ``d1 .. dn`` in history
     order:
 
     - ``budget-overdraw``: some prefix sum gives ``I - (d1 + .. + di) < 0``, or some
       recorded balance is negative (also without an opened budget);
-    - ``budget-mismatch``: the last recorded balance differs from ``I - sum(d)``
-      (only checked when the budget was opened and a balance was recorded).
+    - ``budget-mismatch``: some recorded balance differs from ``I`` minus the debits
+      recorded before it (only checked when the budget was opened). A program must
+      therefore record each debit before, and in the same step as, the balance that
+      reflects it.
+
+    At most one violation of each kind is reported per budget.
     """
     initial: dict[str, tuple[float, int]] = {}
     spent: dict[str, float] = defaultdict(float)
-    final: dict[str, tuple[float, int]] = {}
     overdrawn: set[str] = set()
+    mismatched: set[str] = set()
     out: list[Violation] = []
     for op in history:
         if op.f != "budget" or op.key is None:
@@ -544,7 +591,6 @@ def budget_invariant(history: History) -> list[Violation]:
                     )
         else:
             balance = float(value["balance"])
-            final[op.key] = (balance, op.index)
             if balance < 0 and op.key not in overdrawn:
                 overdrawn.add(op.key)
                 out.append(
@@ -552,49 +598,66 @@ def budget_invariant(history: History) -> list[Violation]:
                         "budget-overdraw", f"budget {op.key} balance is {balance:g}", (op.index,)
                     )
                 )
-    for name, (balance, index) in sorted(final.items()):
-        if name not in initial:
-            continue
-        expected = initial[name][0] - spent[name]
-        if abs(balance - expected) > 1e-9 * max(1.0, abs(expected)):
-            out.append(
-                Violation(
-                    "budget-mismatch",
-                    f"budget {name} ends at {balance:g} but {initial[name][0]:g} - "
-                    f"{spent[name]:g} debited = {expected:g}",
-                    (initial[name][1], index),
+            if op.key not in initial or op.key in mismatched:
+                continue
+            start, opened = initial[op.key]
+            expected = start - spent[op.key]
+            if abs(balance - expected) > 1e-9 * max(1.0, abs(expected)):
+                mismatched.add(op.key)
+                out.append(
+                    Violation(
+                        "budget-mismatch",
+                        f"budget {op.key} balance is {balance:g} but {start:g} - "
+                        f"{spent[op.key]:g} debited so far = {expected:g}",
+                        (opened, op.index),
+                    )
                 )
-            )
     return out
+
+
+_Rid = tuple[str | None, str]  # (connection, request id)
+
+
+def _rpc_id(op: Op) -> _Rid:
+    """The (connection, request id) of an ``f="rpc"`` op: ids are scoped by the
+    optional ``conn`` the recording helpers accept (None: one global scope)."""
+    conn = _value(op).get("conn")
+    return (None if conn is None else str(conn)), str(op.key)
+
+
+def _show(rid: _Rid) -> str:
+    conn, key = rid
+    return key if conn is None else f"{key} on {conn}"
 
 
 def tenant_isolation(history: History) -> list[Violation]:
     """Data written under one tenant is never observed under another.
 
     ``tenant-leak`` is reported when an op tagged with tenant ``B`` reads a version
-    written by an op tagged with tenant ``A != B``, or receives the response to a
-    request sent under tenant ``A`` (``f="rpc"``). Untagged ops are shared
-    infrastructure and never checked. One violation per (writer, reader, key).
+    written (or issued) by an op tagged with tenant ``A != B``, or receives the response
+    to a request sent under tenant ``A`` (``f="rpc"``, matched by connection and id).
+    Untagged ops are shared infrastructure and never checked. One violation per
+    (writer, reader, key).
     """
     writer: dict[str, Op] = {}
-    sent: dict[str, Op] = {}
+    sent: dict[_Rid, Op] = {}
     reported: set[tuple[str, str, str]] = set()
     out: list[Violation] = []
     for op in history:
         if op.key is None:
             continue
-        if op.f == "write" and op.write_id is not None:
-            writer[op.write_id] = op
+        if op.f in ("write", "write-issue") and op.write_id is not None:
+            writer.setdefault(op.write_id, op)
             continue
         if op.f == "rpc" and _value(op).get("event") == "request":
-            sent.setdefault(op.key, op)
+            sent.setdefault(_rpc_id(op), op)
             continue
         if op.f == "read" and op.write_id is not None:
             source = writer.get(op.write_id)
             what = f"read {op.key!r} written"
         elif op.f == "rpc" and _value(op).get("event") == "response":
-            source = sent.get(op.key)
-            what = f"received the response to request {op.key!r} sent"
+            source = sent.get(_rpc_id(op))
+            what = f"received the response to request {_show(_rpc_id(op))!r} sent"
         else:
             continue
         if source is None or source.tenant is None or op.tenant is None:
@@ -614,7 +677,9 @@ def tenant_isolation(history: History) -> list[Violation]:
 def request_response(history: History) -> list[Violation]:
     """Exactly-once request/response with final cancellation (JSON-RPC / MCP style).
 
-    For each request id:
+    Requests are identified by ``(conn, id)``: the recording helpers take an optional
+    ``conn`` that scopes ids per connection (ids without one share a global scope). For
+    each request:
 
     - ``rpc-missing-response``: no response, and no cancel was sent for it;
     - ``rpc-duplicate-response``: more than one response;
@@ -624,22 +689,23 @@ def request_response(history: History) -> list[Violation]:
     - ``rpc-wrong-cancel``: a handler was aborted (``request_cancelled``) with no
       earlier cancel sent for that id, i.e. a cancel hit a different request.
     """
-    requests: dict[str, int] = {}
-    responses: dict[str, list[int]] = defaultdict(list)
-    cancels: dict[str, int] = {}
-    acked: dict[str, int] = {}
+    requests: dict[_Rid, int] = {}
+    responses: dict[_Rid, list[int]] = defaultdict(list)
+    cancels: dict[_Rid, int] = {}
+    acked: dict[_Rid, int] = {}
     out: list[Violation] = []
     for op in history:
         if op.f != "rpc" or op.key is None:
             continue
-        event, rid = _value(op).get("event"), op.key
+        event, rid = _value(op).get("event"), _rpc_id(op)
+        name = _show(rid)
         if event == "request":
             requests.setdefault(rid, op.index)
         elif event == "response":
             if rid not in requests:
                 out.append(
                     Violation(
-                        "rpc-unknown-response", f"response for unknown request {rid}", (op.index,)
+                        "rpc-unknown-response", f"response for unknown request {name}", (op.index,)
                     )
                 )
                 continue
@@ -648,7 +714,7 @@ def request_response(history: History) -> list[Violation]:
                 out.append(
                     Violation(
                         "rpc-response-after-cancel",
-                        f"response for {rid} delivered after its cancel was acknowledged",
+                        f"response for {name} delivered after its cancel was acknowledged",
                         (acked[rid], op.index),
                     )
                 )
@@ -660,30 +726,32 @@ def request_response(history: History) -> list[Violation]:
             out.append(
                 Violation(
                     "rpc-wrong-cancel",
-                    f"request {rid} was aborted but no cancel was sent for it",
+                    f"request {name} was aborted but no cancel was sent for it",
                     (op.index,),
                 )
             )
-    for rid, index in sorted(requests.items()):
+    for rid, index in sorted(requests.items(), key=lambda item: (item[0][0] or "", item[0][1])):
         got = responses.get(rid, [])
+        name = _show(rid)
         if len(got) > 1:
             out.append(
                 Violation(
                     "rpc-duplicate-response",
-                    f"request {rid} got {len(got)} responses",
+                    f"request {name} got {len(got)} responses",
                     (index, *got),
                 )
             )
         elif not got and rid not in cancels:
             out.append(
-                Violation("rpc-missing-response", f"request {rid} got no response", (index,))
+                Violation("rpc-missing-response", f"request {name} got no response", (index,))
             )
     return out
 
 
 # Cheap, linear, and silent unless a program records approvals, budgets, tenants or
-# requests: on by default. Session guarantees are opt-in because many stores weaken
-# them on purpose (per-step snapshots, eventually consistent memory).
+# requests: on by default. Session guarantees (all four, one kind each) are opt-in
+# because many stores weaken them on purpose (per-step snapshots, eventually
+# consistent memory).
 SAFETY_CHECKS: tuple[Checker, ...] = (
     approval_integrity,
     budget_invariant,

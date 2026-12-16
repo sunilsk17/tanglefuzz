@@ -10,10 +10,12 @@ built on locks), ``Thread.join``, ``time.sleep``. For the duration of a run tang
 replaces ``threading.Lock``, ``RLock`` and the internal ``_allocate_lock``, so primitives
 created during the run are controlled; ``Thread.start`` registers new threads, and
 ``ThreadPoolExecutor.submit`` runs each task on a new controlled thread (respecting
-``max_workers`` and FIFO start order). Timeouts and sleeps use virtual time. An event
-loop started in a controlled thread (``asyncio.run`` inside sync code, as CrewAI does)
-parks in its selector and keeps virtual time, so ``to_thread`` workers are controlled
-too; its own tasks interleave in the loop's usual order.
+``max_workers`` and FIFO start order). A started thread inherits the starter's
+``tf.session`` and ``tf.tenant`` tags (but not its transaction). Timeouts and sleeps
+use virtual time. An event loop started in a controlled thread (``asyncio.run`` inside
+sync code, as CrewAI does) parks in its selector and keeps virtual time, so
+``to_thread`` workers are controlled too; its own tasks interleave in the loop's usual
+order.
 
 Not controlled: primitives created before the run, C-level blocking calls such as
 ``queue.SimpleQueue.get`` or socket reads, and threads started by uncontrolled threads.
@@ -238,7 +240,17 @@ class ThreadController(ControllerBase):
     def start_thread(self, thread: threading.Thread) -> None:
         name = self._child_name()
         ts = self._register(name)
-        body = thread.run
+        run = thread.run
+        # The new thread inherits the starter's session and tenant tags (tf.session,
+        # tf.tenant), not its transaction: each thread is its own transaction unless
+        # the program names one inside it.
+        session, tenant = _ctl._session.get(), _ctl._tenant.get()
+
+        def body() -> Any:
+            _ctl._session.set(session)
+            _ctl._tenant.set(tenant)
+            return run()
+
         thread.run = lambda: self._run_controlled(ts, body)  # type: ignore[method-assign]
         thread.daemon = True  # an uncontrolled block must not hang interpreter exit
         thread._started = _RealEvent()  # type: ignore[attr-defined]

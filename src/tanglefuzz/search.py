@@ -23,7 +23,8 @@ the program is quiescent again. Its footprint is the union of
   the shared tool world (tools act on the same outside world, and the A6 checker
   observes their order, so two tools never commute); every other kind, and every gate
   without a key (``llm.deliver``, ``route``, ``thread.run``, ``sync.block``, ``crash``),
-  touches everything;
+  touches everything (``DPOR(local_llm=True)``: an ``llm.deliver`` gate touches nothing
+  by itself, which is sound only if model steps record all their shared effects);
 * the recorded footprint: the reads, writes, tool and persistence ops the step recorded
   in the history (adapters record reads and writes between gates);
 * a step that cancels or disables another pending event touches everything.
@@ -39,6 +40,7 @@ docs/features/search.md.
 
 from __future__ import annotations
 
+import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -99,7 +101,7 @@ def ops_footprint(ops: Iterable[Op]) -> Footprint:
     for op in ops:
         if op.f == "read" and op.key is not None:
             reads.add(op.key)
-        elif op.f == "write" and op.key is not None:
+        elif op.f in ("write", "write-issue") and op.key is not None:
             writes.add(op.key)
         elif op.f == "tool":
             writes.add(TOOLS)
@@ -179,6 +181,7 @@ class _Node:
 
     enabled: list[int]
     sleep: dict[int, Footprint]
+    rank: dict[int, int]  # the order in which events are tried here (seeded)
     backtrack: set[int] = field(default_factory=set)
     done: dict[int, Footprint] = field(default_factory=dict)  # explored: observed footprint
     chosen: int = -1
@@ -188,9 +191,19 @@ class DPOR(Strategy):
     """Stateless DFS over schedules with Source-DPOR and sleep sets (``reduce=True``),
     or plain exhaustive enumeration (``reduce=False``, registered as ``dfs``).
 
-    The search is deterministic and ignores the seed. It keeps its tree across the
+    The seed of the first schedule of an exploration (``explore(seed=...)``) fixes a
+    random order in which the events at each fresh scheduling point are tried, and
+    which backtrack candidate is added first (``shuffle=False``: oldest event first,
+    the order before seeding). Every order explores the same equivalence classes, so
+    soundness does not depend on the seed; only which schedule comes first does. The
+    same seed always gives the same sequence of schedules. It keeps its tree across the
     schedules of one :func:`~tanglefuzz.explore` call and sets :attr:`exhausted` once
     every non-equivalent schedule has run; ``explore`` then stops early.
+
+    ``local_llm=True`` treats an ``llm.deliver`` gate as touching only what its step
+    records (its observed reads, writes, tool and persistence ops) instead of
+    everything. This is sound only if the program records every shared effect a model
+    step has (see docs/features/search.md).
     A run whose every enabled event is asleep is redundant (sleep-set blocked): it is
     finished with the oldest event at each step, still counts as a schedule, and is
     counted in :attr:`blocked_runs`.
@@ -198,9 +211,11 @@ class DPOR(Strategy):
 
     name = "dpor"
 
-    def __init__(self, reduce: bool = True) -> None:
+    def __init__(self, reduce: bool = True, shuffle: bool = True, local_llm: bool = False) -> None:
         super().__init__()
         self.reduce = reduce
+        self.shuffle = shuffle
+        self.local_llm = local_llm
         self.name = "dpor" if reduce else "dfs"
         self._controller: Any = None
         self.begin()
@@ -213,6 +228,7 @@ class DPOR(Strategy):
         self._running = False
         self.runs = 0
         self.blocked_runs = 0
+        self._order: random.Random | None = None  # seeded by the first reset
         self._new_run()
 
     def _new_run(self) -> None:
@@ -231,6 +247,8 @@ class DPOR(Strategy):
     def reset(self, seed: int) -> None:
         self._finish()
         super().reset(seed)
+        if self._order is None:
+            self._order = random.Random(f"dpor:{seed}")
         self._new_run()
         self._running = not self._exhausted
 
@@ -276,7 +294,9 @@ class DPOR(Strategy):
                 self._blocked_at = k
                 chosen = enabled[0]
             else:
-                node = _Node(ids, sleep, chosen=awake[0])
+                rank = self._rank(ids)
+                awake.sort(key=rank.__getitem__)
+                node = _Node(ids, sleep, rank, chosen=awake[0])
                 node.backtrack = {awake[0]} if self.reduce else set(awake)
                 self._path.append(node)
                 chosen = by_id[awake[0]]
@@ -284,13 +304,25 @@ class DPOR(Strategy):
         self._enabler.append(self._appeared[chosen.id] - 1)
         return chosen
 
+    def _rank(self, ids: list[int]) -> dict[int, int]:
+        """The order in which this node tries its events: seeded, or oldest first."""
+        order = list(ids)
+        if self.shuffle and self._order is not None:
+            self._order.shuffle(order)
+        return {i: n for n, i in enumerate(order)}
+
+    def _gate_footprint(self, event: Event) -> Footprint:
+        if self.local_llm and event.kind is GateKind.LLM_DELIVER:
+            return NOTHING  # only what the step records (opt-in, see the class docstring)
+        return gate_footprint(event)
+
     def _close_step(self, k: int, next_enabled: set[int] | None) -> None:
         """Record the observed footprint of step ``k`` once it has run."""
         history = getattr(self._controller, "history", None)
         end = self._history_len()
         ops = [history[i] for i in range(self._marks[k], end)] if history is not None else []
         event = self._events[k]
-        fp = gate_footprint(event) | ops_footprint(ops)
+        fp = self._gate_footprint(event) | ops_footprint(ops)
         if next_enabled is not None and (self._enabled_at[k] - {event.id}) - next_enabled:
             fp = EVERYTHING  # it disabled (cancelled) another pending event
         self._fps.append(fp)
@@ -367,14 +399,17 @@ class DPOR(Strategy):
         if any(x in node.backtrack or x in node.sleep for x in candidates):
             return
         if candidates:
-            node.backtrack.add(min(candidates))
+            node.backtrack.add(min(candidates, key=node.rank.__getitem__))
         else:  # no initial was enabled here (thread mode): be conservative
             node.backtrack |= enabled - node.sleep.keys()
 
     def _select_next(self) -> None:
         for d in range(len(self._path) - 1, -1, -1):
             node = self._path[d]
-            todo = sorted(x for x in node.backtrack if x not in node.done and x not in node.sleep)
+            todo = sorted(
+                (x for x in node.backtrack if x not in node.done and x not in node.sleep),
+                key=node.rank.__getitem__,
+            )
             if todo:
                 node.chosen = todo[0]
                 del self._path[d + 1 :]

@@ -48,6 +48,12 @@ tanglefuzz run module:program --outcome-check [--shrink]
 - Options: `max_orders` (default 720 = 6!), `fields`, `normalize`, `equivalent`,
   `units` (`auto`, `tasks`, `explicit`), `intra_samples`, `sample_seed`.
 - A program that declares no outcome is not checked.
+- Stress mode: `tanglefuzz.stress.run_stress(program, seed=..., outcome_check=True)`
+  (or an oracle). The stress run gets `env.seed = seed`, so its declared outcome is
+  tagged with that seed. After the uncontrolled run is over, the oracle computes the
+  serial reference set for that seed *under control* (the usual `Serial` runs, cached),
+  and the stress outcome is compared against it. `max_steps` and `block_timeout`
+  apply to the serial runs. Tests: `tests/test_stress.py`.
 
 ## Design
 
@@ -198,8 +204,13 @@ the program declares observable.
   of a valid serial order (tools committed in the opposite order, a crash before a
   checkpoint) cannot be found by this oracle. That is by design: the DSG, A6 and ledger
   checkers stay the primary oracles.
-- Stress mode (`tanglefuzz.stress`) does not pass the seed to `Env`, so the oracle is not
-  supported there.
+- Stress mode is supported (fixed: `run_stress` now passes the seed to `Env` and takes
+  `outcome_check`). The serial reference is still computed under control. A stress run
+  is sound against it only for what control pins in both: seeded `random`, `env.rng`
+  and `uuid4` are seeded the same way, but `time.time()` is real in stress mode.
+  Outcomes that depend on wall-clock time must be normalized away, or the report can be
+  a false positive. Stress runs cannot be replayed, so such a report
+  cannot be checked for stability.
 
 ## Results
 
@@ -309,5 +320,6 @@ rate. Cost was 0.3 to 43 s per entry, because `uuid4` use makes references per s
   `explore(outcome_check=)`, `replay(outcome_check=)`, `with_outcome_check`.
 - `src/tanglefuzz/cli.py`: `--outcome-check` on `run`, `replay` and `shrink`.
 - `src/tanglefuzz/shrink.py`: repro scripts keep the outcome check.
+- `src/tanglefuzz/stress.py`: `run_stress(outcome_check=)`.
 - `bench/programs/core.py`: `env.outcome` / `env.observe` declarations (additive).
 - `bench/outcome_eval.py`, `bench/results/outcome-*.md`: the evaluation.

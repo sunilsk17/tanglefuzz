@@ -245,3 +245,94 @@ def test_dpor_tries_the_event_a_cancel_disables() -> None:
     assert reduced.exhausted
     assert full.failures
     assert reduced.failures
+
+
+# --- seeding ---------------------------------------------------------------------
+
+
+def _choices(strategy: str, seed: int, shuffle: bool = True) -> list[list[int]]:
+    report = tf.explore(
+        lost_update,
+        strategy=DPOR(reduce=strategy == "dpor", shuffle=shuffle),
+        schedules=100,
+        seed=seed,
+        stop_after=None,
+        verify=False,
+    )
+    assert report.exhausted
+    return [f.choices for f in report.failures]
+
+
+def test_dpor_seed_is_deterministic_and_permutes_the_order() -> None:
+    for name in ("dpor", "dfs"):
+        assert _choices(name, 3) == _choices(name, 3)  # same seed, same sequence
+        firsts = {tuple(_choices(name, seed)[0]) for seed in range(6)}  # first failures
+        assert len(firsts) > 1  # different seeds try events in different orders
+
+
+def test_dpor_seed_keeps_the_explored_classes() -> None:
+    def outcomes(strategy: str, seed: int) -> tuple[int, set[frozenset[tuple[str, str]]]]:
+        report = tf.explore(
+            lost_update, strategy=strategy, schedules=1000, seed=seed, stop_after=None
+        )
+        assert report.exhausted
+        seen = set()
+        for result in report.failures:
+            writer = {o.write_id: o.process for o in result.history if o.f == "write"}
+            reads = (o for o in result.history if o.f == "read" and o.key is not None)
+            seen.add(frozenset((o.process, str(writer.get(o.write_id))) for o in reads))
+        return report.schedules_run, seen
+
+    _, full = outcomes("dfs", 0)
+    for seed in range(4):
+        assert outcomes("dpor", seed)[1] == full
+
+
+def test_dpor_unshuffled_tries_the_oldest_event_first() -> None:
+    first = _choices("dpor", 5, shuffle=False)[0]
+    assert first == sorted(first[:2]) + first[2:]
+    assert _choices("dpor", 5, shuffle=False) == _choices("dpor", 9, shuffle=False)
+
+
+# --- local llm steps ---------------------------------------------------------------
+
+
+async def noisy(env: tf.Env) -> None:
+    """Two agents race on one key with a model call in between; a third agent works on
+    its own key and also calls the model."""
+    state = env.state(initial={"n": 0, "a": 0})
+
+    async def bump(name: str) -> None:
+        with tf.transaction(name):
+            n = await state.get("n")
+            await tf.gate(GateKind.LLM_DELIVER)
+            await state.set("n", n + 1)
+
+    async def noise(key: str) -> None:
+        with tf.transaction(f"noise-{key}"):
+            await tf.gate(GateKind.LLM_DELIVER)
+            await state.set(key, 1)
+
+    await asyncio.gather(bump("x"), noise("a"), bump("y"))
+    env.invariant(state.snapshot()["n"] == 2, "lost update")
+
+
+def test_local_llm_reduces_and_keeps_every_outcome() -> None:
+    def run(**options: bool) -> tuple[int, set[frozenset[tuple[str, str, str | None]]]]:
+        strategy = DPOR(**options)
+        report = tf.explore(noisy, strategy=strategy, schedules=5000, stop_after=None)
+        assert report.exhausted
+        seen: set[frozenset[tuple[str, str, str | None]]] = set()
+        for result in report.failures:
+            writer = {o.write_id: o.process for o in result.history if o.f == "write"}
+            reads = (o for o in result.history if o.f == "read" and o.key is not None)
+            seen.add(frozenset((o.process, str(o.key), writer.get(o.write_id)) for o in reads))
+        return report.schedules_run, seen
+
+    global_n, global_outcomes = run()
+    local_n, local_outcomes = run(local_llm=True)
+    dfs_n, dfs_outcomes = run(reduce=False)
+    assert local_n < global_n <= dfs_n
+    assert local_outcomes == global_outcomes == dfs_outcomes
+    assert local_outcomes  # the lost update is still found
+    assert tf.make_strategy("dpor", local_llm=True).local_llm  # type: ignore[attr-defined]

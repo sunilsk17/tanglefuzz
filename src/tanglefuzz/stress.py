@@ -16,14 +16,17 @@ import threading
 import time
 import traceback
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tanglefuzz import controller as _ctl
 from tanglefuzz.checkers import DEFAULT_CHECKS, Checker, Violation, run_checks
 from tanglefuzz.controller import ControllerBase, bind, deterministic_runtime, unbind
 from tanglefuzz.events import Event, GateKind
-from tanglefuzz.explore import Env, Program, ScheduleResult, target_name
+from tanglefuzz.explore import Env, Program, ScheduleResult, target_name, with_outcome_check
 from tanglefuzz.strategies import Fifo
+
+if TYPE_CHECKING:
+    from tanglefuzz.serial import OutcomeOracle
 
 _real_time = time.time
 
@@ -72,9 +75,20 @@ class StressController(ControllerBase):
             return task.get_name()
         return threading.current_thread().name
 
-    def write(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
+    def write(
+        self,
+        key: str,
+        value: Any = None,
+        *,
+        txn: str | None = None,
+        write_id: str | None = None,
+    ) -> str:
         with self._lock:
-            return super().write(key, value, txn=txn)
+            return super().write(key, value, txn=txn, write_id=write_id)
+
+    def write_issued(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
+        with self._lock:
+            return super().write_issued(key, value, txn=txn)
 
 
 def run_stress(
@@ -83,9 +97,18 @@ def run_stress(
     seed: int,
     jitter: float = 0.001,
     checks: Iterable[Checker] = DEFAULT_CHECKS,
+    outcome_check: bool | OutcomeOracle = False,
+    max_steps: int = 10_000,
+    block_timeout: float = 10.0,
 ) -> ScheduleResult:
     """Run ``program`` once without schedule control, with gate delays drawn from
-    ``seed``. Thread interleavings and loop timing still vary from run to run."""
+    ``seed``. Thread interleavings and loop timing still vary from run to run.
+
+    ``outcome_check`` (as for :func:`~tanglefuzz.explore`) compares the outcome the run
+    declares with the program's serial outcomes for ``seed``. The serial reference set
+    is computed under control (``max_steps`` and ``block_timeout`` apply to those
+    runs) after the stress run is over, and cached like in controlled exploration."""
+    checks = with_outcome_check(program, checks, outcome_check, max_steps, block_timeout)
     rng = random.Random(seed)
     controller = StressController(rng, jitter)
     violations: list[Violation] = []
@@ -96,7 +119,7 @@ def run_stress(
     _ctl._thread_controller = controller  # gates in worker threads see it too
     try:
         with deterministic_runtime(seed, controller) as program_rng:
-            env = Env(controller, program_rng)
+            env = Env(controller, program_rng, seed)
             try:
                 if inspect.iscoroutinefunction(program):
                     asyncio.run(program(env))
@@ -112,6 +135,9 @@ def run_stress(
     assert env is not None
     violations.extend(env.violations)
     violations.extend(run_checks(controller.history, [*checks, *env.checks]))
+    options: dict[str, Any] = {}
+    if outcome_check is not False:
+        options["outcome_check"] = True
     return ScheduleResult(
         strategy="stress",
         seed=seed,
@@ -120,5 +146,6 @@ def run_stress(
         history=controller.history,
         violations=violations,
         error=error,
+        options=options,
         target=target_name(program),
     )

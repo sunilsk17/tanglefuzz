@@ -37,3 +37,36 @@ def test_stress_thread_program_and_cleanup() -> None:
     assert result.error is None
     assert ctl.current() is None
     assert threading.Lock is before
+
+
+async def lost_update_outcome(env: tf.Env) -> None:
+    import asyncio
+
+    state = env.state("s", {"n": 0})
+
+    async def bump(name: str) -> None:
+        n = await state.get("n")
+        await tf.gate(tf.GateKind.LLM_DELIVER)
+        await state.set("n", n + 1)
+
+    await asyncio.gather(bump("a"), bump("b"))
+    env.outcome(state.snapshot()["n"])
+
+
+def test_stress_outcome_check_uses_the_serial_reference() -> None:
+    # jitter 0: every gate yields once, so both agents read before either writes
+    result = run_stress(lost_update_outcome, seed=0, jitter=0.0, checks=(), outcome_check=True)
+    assert [v.kind for v in result.violations] == ["outcome-not-serializable"]
+    assert result.options == {"outcome_check": True}
+    assert ctl.current() is None
+
+
+def test_stress_outcome_check_clean_and_off_by_default() -> None:
+    async def serial(env: tf.Env) -> None:
+        state = env.state("s", {"n": 0})
+        await state.set("n", await state.get("n") + 1)
+        env.outcome(state.snapshot()["n"])
+
+    assert run_stress(serial, seed=3, jitter=0.0, outcome_check=True).violations == []
+    plain = run_stress(lost_update_outcome, seed=0, jitter=0.0, checks=())
+    assert plain.violations == []

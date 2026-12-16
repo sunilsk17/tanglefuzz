@@ -16,8 +16,8 @@ own tags, so it reports nothing on histories that do not use them.
 only on ops that a program records on purpose (approvals, budgets, tenant tags,
 requests), and none of these properties is ever weakened on purpose.
 
-**Why session guarantees are opt-in:** read-your-writes and monotonic reads are
-consistency levels that many stores give up by design, for example per-superstep
+**Why session guarantees are opt-in:** read-your-writes, monotonic reads, monotonic
+writes and writes-follow-reads are consistency levels that many stores give up by design, for example per-superstep
 snapshots or eventually consistent memory. A program asks for them with
 `checks=ALL_CHECKS` or `env.check(checkers.session_guarantees)`.
 
@@ -36,28 +36,65 @@ copy the current tags into each op.
 | `ctl.budget_open(budget, initial)` / `env.budget(name, initial)` | `f="budget"`, `invoke` (returns a `tf.Budget`) |
 | `ctl.debit(budget, amount)` / `Budget.debit(amount)` | `f="budget"`, `ok` (negative amount = refund) |
 | `ctl.budget_balance(budget, value)` / `Budget.balance(value)` | `f="budget"`, `info` |
-| `ctl.request_sent(id)`, `response_received(id)`, `cancel_sent(id)`, `cancel_acked(id)`, `request_cancelled(id)` | `f="rpc"`, `value.event` = `request`, `response`, `cancel`, `cancel-ack`, `cancelled` |
+| `ctl.write_issued(key, value)` | `f="write-issue"`, `invoke`, with a fresh `write_id`; install it later with `ctl.write(key, value, write_id=...)` |
+| `ctl.request_sent(id, conn=None)`, `response_received(id, conn=None)`, `cancel_sent(id, conn=None)`, `cancel_acked(id, conn=None)`, `request_cancelled(id, conn=None)` | `f="rpc"`, `value.event` = `request`, `response`, `cancel`, `cancel-ack`, `cancelled`; `value.conn` when given |
 
-Like `tf.transaction`, the tags are context variables. They follow asyncio tasks
-created inside the block, but threads do not inherit them, so in thread mode the
-block goes inside the thread.
+Like `tf.transaction`, the tags are context variables, so they follow asyncio tasks
+created inside the block. In thread mode, a thread started inside `tf.session(...)` or
+`tf.tenant(...)` (with `threading.Thread.start` or `ThreadPoolExecutor.submit`)
+inherits both tags: the controller copies them from the starting thread when the
+controlled thread begins. The transaction is not copied, so each thread is still its
+own transaction unless it names one (`test_threads_inherit_session_and_tenant_tags`).
+Threads in stress mode are real threads and do not inherit the tags.
 
 ## Properties
 
 ### 1. Session guarantees (`session_guarantees`)
 
-Read-your-writes and monotonic reads come from Terry et al. 1994 and are checked per
-session and per key. The version order of a key is the order in which its writes were
-recorded. Let `pos(v)` be the index of version `v` in that order, with -1 for the
-initial value. For every read in session `s` of version `v` of key `k`:
+All four guarantees of Terry et al. 1994 are checked per session and per key, each with
+its own violation kind. The *version order* of a key is the order in which its writes
+were installed (`f="write"` ops). Let `pos(v)` be the index of version `v` in that
+order, with -1 for the initial value. The *session order* is the order in which the
+session issued its ops. A write's place in it is its `f="write-issue"` op
+(`ctl.write_issued`) if it has one, and otherwise its `f="write"` op. For session `s`
+and key `k`:
 
-- `session-read-your-writes`: `pos(v) < pos(w)`, where `w` is the latest earlier write
-  of `k` in `s`.
-- `session-monotonic-reads`: `pos(v) < pos(u)` for some version `u` of `k` that `s`
-  read earlier.
+- `session-read-your-writes`: a read of `v` in `s` has `pos(v) < pos(w)` for some
+  write `w` of `k` that `s` issued earlier.
+- `session-monotonic-reads`: a read of `v` in `s` has `pos(v) < pos(u)` for some
+  version `u` of `k` that `s` read earlier.
+- `session-monotonic-writes`: a write `w` of `k` issued by `s` has `pos(w) < pos(u)` for
+  some write `u` of `k` that `s` issued earlier: the store installed the session's
+  writes out of order, so the older one wins.
+- `session-writes-follow-reads`: a write `w` of `k` issued by `s` has
+  `pos(w) <= pos(u)` for some version `u` of `k` that `s` read earlier: the reply was
+  installed before what it replies to.
 
-Reads of a version this history never wrote are skipped. At most one violation is
-reported per (session, key, guarantee).
+Reads of a version this history never installed are skipped, and so are writes that
+were issued but never installed. At most one violation is reported per (session, key,
+guarantee). All four stay in `PROTOCOL_CHECKS` and `ALL_CHECKS`, not in the defaults.
+
+Without `write_issued`, a write is installed when it is recorded, so the version order
+of a key agrees with the session order and the last two guarantees hold trivially.
+They become checkable when a program models an asynchronous or replicated store: the
+session calls `write_issued`, and the task that applies the write later calls
+`write(..., write_id=...)`. Reads may name an issued write id that is installed only
+later (a replica that applied it early).
+
+Clean and violating histories for each guarantee are in `tests/test_oracles.py`;
+`test_write_issued_helper_finds_monotonic_writes` finds a monotonic-writes violation in
+a program whose store installs writes in background tasks.
+
+**Why per key.** Terry's guarantees are stated over the *set* of writes a server holds:
+monotonic reads across keys, for example, requires a later read of `k2` to come from a
+server that holds every write *relevant* to an earlier read of `k1`. A history records
+only which version of the read key was returned. It does not record which writes to
+other keys the serving replica held, or which earlier writes a write depended on. A
+cross-key check would have to guess that from real-time or record order, and would then
+report stores that are correct (a replica may lag on keys the session has not touched).
+It is sound only with extra metadata, such as a snapshot or vector clock per read, which
+no adapter records. So all four guarantees are checked per key, where the version order
+is known exactly.
 
 ### 2. Approval integrity (`approval_integrity`)
 
@@ -80,9 +117,14 @@ Motivation: Mastra #30443, Cloudflare Agents #2845.
 For a budget opened with initial value `I` and debits `d1..dn` in history order:
 
 - `budget-overdraw`: some prefix gives `I - (d1 + ... + di) < 0`, or some recorded
-  balance is negative. The balance rule also applies when no budget was opened.
-- `budget-mismatch`: the last recorded balance is not `I - sum(d)`. This is checked only
-  when the budget was opened and some balance was recorded.
+  balance is negative, including intermediate ones. The balance rule also applies when
+  no budget was opened.
+- `budget-mismatch`: some recorded balance, not only the last, differs from `I` minus
+  the debits recorded before it. This is checked only when the budget was opened.
+
+Every balance is checked, so a program must record each debit before the balance that
+reflects it, in the same step (no gate in between). At most one violation of each kind
+is reported per budget.
 
 ### 4. Tenant isolation (`tenant_isolation`)
 
@@ -100,7 +142,11 @@ Motivation: MCP CVE-2026-25536 (cross-client response leaks), Semantic Kernel #1
 
 ### 5. Exactly-once request/response and cancel finality (`request_response`)
 
-For each request id:
+Requests are identified by `(conn, id)`. Each recording helper takes an optional `conn`
+(connection, client or transport) that scopes ids, so two connections may both use
+JSON-RPC id 1. Ids recorded without `conn` share one global scope, as before.
+`tenant_isolation` matches responses to requests by the same `(conn, id)`. For each
+request:
 
 - `rpc-missing-response`: no response arrived, and no cancel was sent for the id.
 - `rpc-duplicate-response`: more than one response arrived.
@@ -165,13 +211,18 @@ hand-written `env.invariant`.
 
 ## Limitations
 
-- **Per-key sessions:** session guarantees are checked per key only. Terry's
-  write-dependency form of monotonic reads across keys is not checked. Writes-follow-reads
-  and monotonic writes are not checked.
+- **Per-key sessions:** all four session guarantees are checked, per key (monotonic
+  writes and writes-follow-reads are fixed). Cross-key forms are not checked, because
+  histories do not record which writes a replica held (see "Why per key" above).
+  Monotonic writes and writes-follow-reads need `write_issued` to see an install order
+  that differs from the issue order.
 - **Execution point:** approval checks treat the first `tool` op of a call as its
   execution, so programs must record `tool_start` (or `tool_commit`) for gated calls.
-- **Budget balances:** only the last balance must add up, because balances recorded
-  earlier may race with debits in flight.
-- **Request ids:** ids are global strings. Programs that reuse ids per connection should
-  prefix them, as the transport twin does.
-- **Thread mode:** threads do not inherit the session and tenant tags (see above).
+- **Budget balances:** every recorded balance must add up (fixed: only the last one
+  used to). The cost is that a program must record a debit and the balance that reflects
+  it in one step. A balance read while another agent's debit is in flight is reported as
+  a mismatch if that debit was already recorded.
+- **Request ids:** ids can be scoped by connection with `conn` (fixed). Ids recorded
+  without `conn` are still global strings.
+- **Thread mode:** controlled threads inherit the session and tenant tags (fixed).
+  Threads in stress mode, and threads started by uncontrolled threads, do not.

@@ -44,6 +44,7 @@ STRATEGIES: dict[str, tuple[str, dict[str, Any]]] = {
 # Not run by default: systematic and coverage-guided search (docs/features/search.md).
 SEARCH: dict[str, tuple[str, dict[str, Any]]] = {
     "dpor": ("dpor", {}),
+    "dpor-local": ("dpor", {"local_llm": True}),
     "dfs": ("dfs", {}),
     "cover": ("cover", {}),
 }
