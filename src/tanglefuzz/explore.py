@@ -17,7 +17,7 @@ import traceback
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tanglefuzz._version import __version__
 from tanglefuzz.checkers import DEFAULT_CHECKS, Checker, Violation, run_checks
@@ -37,6 +37,9 @@ from tanglefuzz.objects import SharedState
 from tanglefuzz.strategies import Replay, Strategy, make_strategy
 from tanglefuzz.threads import ThreadController, controlled_threading
 
+if TYPE_CHECKING:
+    from tanglefuzz.serial import OutcomeOracle
+
 Program = Callable[["Env"], Awaitable[Any]] | Callable[["Env"], Any]
 
 
@@ -44,9 +47,10 @@ class Env:
     """What a program gets: the controller's recording API, a seeded RNG, shared-state
     factories, and a place to register checks and invariants."""
 
-    def __init__(self, controller: ControllerBase, rng: random.Random) -> None:
+    def __init__(self, controller: ControllerBase, rng: random.Random, seed: int = 0) -> None:
         self.controller = controller
         self.rng = rng
+        self.seed = seed
         self.checks: list[Checker] = []
         self.violations: list[Violation] = []
 
@@ -65,6 +69,18 @@ class Env:
         """Record a user-level property violation if ``condition`` is false."""
         if not condition:
             self.violations.append(Violation("invariant", message))
+
+    def outcome(self, value: Any, name: str = "outcome") -> None:
+        """Declare the run's observable outcome (or the field ``name`` of it) for the
+        outcome-serializability oracle (``explore(..., outcome_check=True)``, see
+        :mod:`tanglefuzz.serial`). The last value per name wins."""
+        from tanglefuzz.serial import record_outcome
+
+        record_outcome(self, name, value)
+
+    def observe(self, name: str, value: Any) -> None:
+        """Declare one named field of the run's outcome: ``env.outcome(value, name)``."""
+        self.outcome(value, name)
 
     transaction = staticmethod(transaction)
 
@@ -197,7 +213,7 @@ def run_schedule(
             if threaded
             else contextlib.nullcontext(),
         ):
-            env = Env(controller, rng)
+            env = Env(controller, rng, seed)
             try:
                 if isinstance(controller, ThreadController):
                     run_env = env
@@ -248,13 +264,14 @@ def replay(
     checks: Iterable[Checker] = DEFAULT_CHECKS,
     max_steps: int = 10_000,
     block_timeout: float = 10.0,
+    outcome_check: bool | OutcomeOracle = False,
 ) -> ScheduleResult:
-    """Re-run a recorded schedule exactly."""
+    """Re-run a recorded schedule exactly. ``outcome_check`` as for :func:`explore`."""
     return run_schedule(
         program,
         Replay(choices),
         seed=seed,
-        checks=checks,
+        checks=with_outcome_check(program, checks, outcome_check, max_steps, block_timeout),
         max_steps=max_steps,
         block_timeout=block_timeout,
     )
@@ -271,17 +288,20 @@ def explore(
     block_timeout: float = 10.0,
     stop_after: int | None = 1,
     verify: bool = True,
+    outcome_check: bool | OutcomeOracle = False,
     **strategy_options: Any,
 ) -> Report:
     """Run ``program`` under ``schedules`` schedules (seeds ``seed .. seed+schedules-1``).
 
     Stops after ``stop_after`` failing schedules (None: run them all). With ``verify``,
     each failure is replayed once and marked deterministic only if the replay matches.
+    ``outcome_check=True`` (or an :class:`~tanglefuzz.serial.OutcomeOracle`) adds the
+    outcome-serializability oracle to ``checks``.
     """
     strat = (
         strategy if isinstance(strategy, Strategy) else make_strategy(strategy, **strategy_options)
     )
-    checks = tuple(checks)
+    checks = with_outcome_check(program, checks, outcome_check, max_steps, block_timeout)
     failures: list[ScheduleResult] = []
     first: int | None = None
     traces: set[tuple[int, ...]] = set()
@@ -296,6 +316,8 @@ def explore(
             block_timeout=block_timeout,
         )
         result.options = dict(strategy_options)
+        if outcome_check is not False and outcome_check is not None:
+            result.options["outcome_check"] = True
         run += 1
         strat.observe(len(result.choices))
         traces.add(tuple(result.choices))
@@ -318,6 +340,27 @@ def explore(
             if stop_after is not None and len(failures) >= stop_after:
                 break
     return Report(strat.name, run, failures, first, len(traces))
+
+
+def with_outcome_check(
+    program: Program,
+    checks: Iterable[Checker],
+    outcome_check: bool | OutcomeOracle | None,
+    max_steps: int = 10_000,
+    block_timeout: float = 10.0,
+) -> tuple[Checker, ...]:
+    """``checks`` plus the outcome oracle: ``outcome_check`` is True (a default
+    :class:`~tanglefuzz.serial.OutcomeOracle`), an oracle, or False/None (no oracle)."""
+    checks = tuple(checks)
+    if outcome_check is False or outcome_check is None:
+        return checks
+    from tanglefuzz.serial import OutcomeOracle
+
+    if outcome_check is True:
+        outcome_check = OutcomeOracle(program, max_steps=max_steps, block_timeout=block_timeout)
+    if any(isinstance(c, OutcomeOracle) for c in checks):
+        return checks
+    return (*checks, outcome_check)
 
 
 def load_schedule(path: str | Path) -> dict[str, Any]:

@@ -123,7 +123,9 @@ CHOICES = {choices}
 def main() -> int:
     sys.path.insert(0, ".")
     program = resolve_target(TARGET)
-    result = tf.replay(program, CHOICES, seed=SEED, checks=checkers.ALL_CHECKS)
+    result = tf.replay(
+        program, CHOICES, seed=SEED, checks=checkers.ALL_CHECKS, outcome_check={outcome_check}
+    )
     print(result.describe())
     return 1 if result.violations else 0
 
@@ -153,6 +155,7 @@ def write_repro(result: ScheduleResult, path: str | Path, *, target: str | None 
             violations=violations,
             seed=result.seed,
             choices=choices,
+            outcome_check=bool(result.options.get("outcome_check")),
         )
     )
     return path
