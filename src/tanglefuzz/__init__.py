@@ -24,6 +24,7 @@ from tanglefuzz.controller import (
 from tanglefuzz.events import Event, GateKind, History, Op, OpType
 from tanglefuzz.explore import Env, Report, ScheduleResult, explore, replay, run_schedule
 from tanglefuzz.objects import Budget, SharedState
+from tanglefuzz.search import DPOR, Cover, Coverage
 from tanglefuzz.strategies import (
     PCT,
     POS,
@@ -36,12 +37,15 @@ from tanglefuzz.strategies import (
 from tanglefuzz.threads import BlockedOutsideControl, ThreadController
 
 __all__ = [
+    "DPOR",
     "PCT",
     "POS",
     "BlockedOutsideControl",
     "Budget",
     "Controller",
     "ControllerBase",
+    "Cover",
+    "Coverage",
     "Deadlock",
     "Env",
     "Event",

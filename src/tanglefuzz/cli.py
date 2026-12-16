@@ -34,7 +34,11 @@ def build_parser() -> argparse.ArgumentParser:
         "target",
         help="module:function taking an Env (async def: asyncio mode; def: thread mode)",
     )
-    run.add_argument("--strategy", default="pos", choices=["fifo", "random", "pct", "pos"])
+    run.add_argument(
+        "--strategy",
+        default="pos",
+        choices=["fifo", "random", "pct", "pos", "dpor", "dfs", "cover"],
+    )
     run.add_argument("--schedules", type=int, default=100)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--depth", type=int, default=None, help="PCT depth")
