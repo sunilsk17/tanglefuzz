@@ -14,6 +14,15 @@ PIPELINE = ["create_database", "run_migrations", "go_live"]
 
 async def agent_tool_reordering(env: tf.Env) -> None:
     """A6 on MAF: one response's function calls run concurrently."""
+    await _reordering(env, streamed=False)
+
+
+async def agent_tool_reordering_streamed(env: tf.Env) -> None:
+    """The same agent run with ``stream=True``, consuming every update."""
+    await _reordering(env, streamed=True)
+
+
+async def _reordering(env: tf.Env, *, streamed: bool) -> None:
     infra: list[str] = []
 
     def make(step: str) -> Any:
@@ -28,7 +37,13 @@ async def agent_tool_reordering(env: tf.Env) -> None:
     agent = Agent(
         client=client, tools=[make(s) for s in PIPELINE], middleware=[taf.tool_middleware()]
     )
-    await agent.run("deploy")
+    if streamed:
+        stream = agent.run("deploy", stream=True)
+        texts = [update.text async for update in stream]
+        final = await stream.get_final_response()
+        env.invariant(final.text == "done", f"final text {final.text!r} (updates {texts})")
+    else:
+        await agent.run("deploy")
     env.invariant(infra == PIPELINE, f"effects ran as {infra}")
 
 

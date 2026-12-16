@@ -42,4 +42,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: uv sync --locked --no-default-groups --group dev --group crewai
-      - run: uv run --no-default-groups --group dev --group crewai pytest tests/adapters/test_crewai.py tests/test_threads.py
+      - run: uv run --no-default-groups --group dev --group crewai pytest

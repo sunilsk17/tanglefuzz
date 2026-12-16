@@ -17,20 +17,26 @@ import contextlib
 import itertools
 import json
 import random
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from typing import Any
 
-from agent_framework import (
-    BaseChatClient,
-    ChatResponse,
-    Content,
-    Executor,
-    FunctionInvocationContext,
-    FunctionInvocationLayer,
-    FunctionMiddleware,
-    Message,
-)
-from agent_framework._workflows._state import State
+from tanglefuzz.adapters import missing_framework
+
+try:
+    from agent_framework import (
+        BaseChatClient,
+        ChatResponse,
+        ChatResponseUpdate,
+        Content,
+        Executor,
+        FunctionInvocationContext,
+        FunctionInvocationLayer,
+        FunctionMiddleware,
+        Message,
+    )
+    from agent_framework._workflows._state import State
+except ImportError as exc:  # pragma: no cover (depends on what is installed)
+    raise missing_framework("Microsoft Agent Framework", "agent-framework", exc) from exc
 
 from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind
@@ -108,7 +114,8 @@ def sequence(*steps: Policy | str) -> Policy:
 
 
 class ScriptedChatClient(FunctionInvocationLayer[Any], BaseChatClient):
-    """A chat client that answers from a policy and parks at ``llm.deliver``."""
+    """A chat client that answers from a policy and parks at ``llm.deliver``.
+    Works with ``agent.run(...)`` and ``agent.run(..., stream=True)``."""
 
     def __init__(self, policy: Policy, agent: str = "agent", **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -116,11 +123,27 @@ class ScriptedChatClient(FunctionInvocationLayer[Any], BaseChatClient):
         self.agent = agent
         self.calls = 0
 
-    async def _inner_get_response(
+    def _inner_get_response(
         self, *, messages: Sequence[Message], stream: bool = False, **kwargs: Any
-    ) -> ChatResponse:
-        if stream:
-            raise NotImplementedError("ScriptedChatClient does not stream")
+    ) -> Any:
+        if not stream:
+            return self._respond(messages)
+
+        async def updates() -> AsyncIterator[ChatResponseUpdate]:
+            response = await self._respond(messages)
+            for msg in response.messages:
+                yield ChatResponseUpdate(
+                    role="assistant",
+                    contents=list(msg.contents),
+                    response_id=response.response_id,
+                    message_id=response.response_id,
+                )
+
+        return self._build_response_stream(updates())
+
+    async def _respond(self, messages: Sequence[Message]) -> ChatResponse:
+        """Run the policy, queue the function calls' ids, park at ``llm.deliver``;
+        shared by the plain and the streamed path."""
         self.calls += 1
         reply = self.policy(list(messages))
         contents = [Content.from_text(reply)] if isinstance(reply, str) else reply

@@ -33,10 +33,15 @@ from typing import Any
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
 os.environ.setdefault("OTEL_SDK_DISABLED", "true")
 
-from crewai.agents.agent_executor import AgentExecutor
-from crewai.events.event_bus import crewai_event_bus
-from crewai.flow.flow import Flow
-from crewai.flow.persistence.base import FlowPersistence
+from tanglefuzz.adapters import missing_framework
+
+try:
+    from crewai.agents.agent_executor import AgentExecutor
+    from crewai.events.event_bus import crewai_event_bus
+    from crewai.flow.flow import Flow
+    from crewai.flow.persistence.base import FlowPersistence
+except ImportError as exc:  # pragma: no cover (depends on what is installed)
+    raise missing_framework("CrewAI", "crewai", exc) from exc
 
 from tanglefuzz.controller import Clock, current, gate_sync, register_runtime_patch
 from tanglefuzz.events import GateKind

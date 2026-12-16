@@ -29,6 +29,18 @@ reported upstream yet.
   Agent Framework, Google ADK and CrewAI add scripted models and gates through public hooks
   (middleware, tool wrappers, checkpointer and store wrappers), with no forked code.
 
+## Install
+
+```bash
+pip install tanglefuzz                    # core: no dependencies
+pip install 'tanglefuzz[langgraph]'       # or openai-agents, agent-framework, adk, crewai
+pip install 'tanglefuzz[all]'             # every framework except CrewAI
+```
+
+CrewAI needs `openai<3` and the OpenAI Agents SDK needs `openai>=3`, so install CrewAI in
+its own environment. Python 3.11 or newer. The package is not on PyPI yet: install from
+a checkout with `pip install '.[langgraph]'`.
+
 ## Quick start
 
 A program is a function that takes an `Env`:

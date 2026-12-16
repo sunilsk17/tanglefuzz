@@ -26,6 +26,15 @@ PIPELINE = ["create_database", "run_migrations", "go_live"]
 
 
 async def tool_reordering(env: tf.Env) -> None:
+    await _reordering(env, streamed=False)
+
+
+async def tool_reordering_streamed(env: tf.Env) -> None:
+    """The same program through ``Runner.run_streamed``, consuming every stream event."""
+    await _reordering(env, streamed=True)
+
+
+async def _reordering(env: tf.Env, *, streamed: bool) -> None:
     infra: list[str] = []
 
     def make(step: str) -> Any:
@@ -38,7 +47,13 @@ async def tool_reordering(env: tf.Env) -> None:
 
     model = toa.PolicyModel(toa.sequence(toa.calls(*[(s, {}) for s in PIPELINE]), "done"))
     agent = Agent(name="ops", model=model, tools=toa.gate_tools(make(s) for s in PIPELINE))
-    await Runner.run(agent, "deploy")
+    if streamed:
+        result = Runner.run_streamed(agent, "deploy")
+        kinds = [event.type async for event in result.stream_events()]
+        env.invariant(result.final_output == "done", f"final output {result.final_output!r}")
+        env.invariant("run_item_stream_event" in kinds, f"stream events: {sorted(set(kinds))}")
+    else:
+        await Runner.run(agent, "deploy")
     env.invariant(infra == PIPELINE, f"effects ran as {infra}")
 
 

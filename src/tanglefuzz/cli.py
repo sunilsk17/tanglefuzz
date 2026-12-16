@@ -9,13 +9,15 @@ tanglefuzz repro runs/failure-pos-3.json -o repro_lost_update.py
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tanglefuzz._version import __version__
 from tanglefuzz.checkers import ALL_CHECKS, DEFAULT_CHECKS, Checker
-from tanglefuzz.explore import explore, load_schedule, replay, resolve_target
+from tanglefuzz.explore import Program, explore, load_schedule, replay, resolve_target
 from tanglefuzz.shrink import result_from_file, shrink, write_repro
 
 
@@ -28,7 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
 
     run = sub.add_parser("run", help="explore schedules of a program")
-    run.add_argument("target", help="module:function, an async function taking an Env")
+    run.add_argument(
+        "target",
+        help="module:function taking an Env (async def: asyncio mode; def: thread mode)",
+    )
     run.add_argument("--strategy", default="pos", choices=["fifo", "random", "pct", "pos"])
     run.add_argument("--schedules", type=int, default=100)
     run.add_argument("--seed", type=int, default=0)
@@ -44,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep.add_argument("schedule", type=Path)
     rep.add_argument("--target", help="override the target stored in the schedule file")
     rep.add_argument("--check-order", action="store_true")
+    rep.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
 
     shr = sub.add_parser("shrink", help="minimise the preemptions of a saved failure")
     shr.add_argument("schedule", type=Path)
@@ -51,12 +57,37 @@ def build_parser() -> argparse.ArgumentParser:
     shr.add_argument("--target")
     shr.add_argument("--check-order", action="store_true")
     shr.add_argument("--max-runs", type=int, default=200)
+    shr.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
 
     rpo = sub.add_parser("repro", help="write a single-file replay script for a schedule")
     rpo.add_argument("schedule", type=Path)
     rpo.add_argument("-o", "--out", type=Path, required=True)
     rpo.add_argument("--target")
     return parser
+
+
+class UsageError(Exception):
+    """A problem with the command line's inputs: reported in one line, exit code 2."""
+
+
+def _target(target: str) -> Program:
+    sys.path.insert(0, str(Path.cwd()))
+    try:
+        return resolve_target(target)
+    except (ImportError, AttributeError, ValueError, TypeError) as exc:
+        raise UsageError(f"cannot load target {target!r}: {exc}") from exc
+
+
+def _schedule(path: Path) -> dict[str, Any]:
+    try:
+        data = load_schedule(path)
+    except OSError as exc:
+        raise UsageError(f"cannot read {path}: {exc.strerror or exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise UsageError(f"{path} is not a schedule file: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("choices"), list):
+        raise UsageError(f"{path} is not a schedule file (no 'choices' list)")
+    return data
 
 
 def _checks(
@@ -68,8 +99,7 @@ def _checks(
 
 
 def _run(args: argparse.Namespace) -> int:
-    sys.path.insert(0, str(Path.cwd()))
-    program = resolve_target(args.target)
+    program = _target(args.target)
     options = {}
     if args.strategy == "pct" and args.depth is not None:
         options["depth"] = args.depth
@@ -108,25 +138,24 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _replay(args: argparse.Namespace) -> int:
-    sys.path.insert(0, str(Path.cwd()))
-    data = load_schedule(args.schedule)
+    data = _schedule(args.schedule)
     target = args.target or data.get("target")
     if not target:
         print("schedule file has no target; pass --target module:function", file=sys.stderr)
         return 2
     result = replay(
-        resolve_target(target),
+        _target(target),
         data["choices"],
         seed=data.get("seed", 0),
         checks=_checks(args, data.get("options")),
+        block_timeout=args.block_timeout,
     )
     print(result.describe())
     return 1 if result.failed else 0
 
 
 def _shrink(args: argparse.Namespace) -> int:
-    sys.path.insert(0, str(Path.cwd()))
-    data = load_schedule(args.schedule)
+    data = _schedule(args.schedule)
     failure = result_from_file(data)
     target = args.target or failure.target
     if not target:
@@ -134,10 +163,11 @@ def _shrink(args: argparse.Namespace) -> int:
         return 2
     failure.target = target
     shrunk = shrink(
-        resolve_target(target),
+        _target(target),
         failure,
         checks=_checks(args, failure.options),
         max_runs=args.max_runs,
+        block_timeout=args.block_timeout,
     )
     out = args.out or args.schedule.with_suffix(".shrunk.json")
     shrunk.result.save(out)
@@ -148,7 +178,7 @@ def _shrink(args: argparse.Namespace) -> int:
 
 
 def _repro(args: argparse.Namespace) -> int:
-    failure = result_from_file(load_schedule(args.schedule))
+    failure = result_from_file(_schedule(args.schedule))
     path = write_repro(failure, args.out, target=args.target)
     print(f"wrote {path}; run it from the project root: python {path}")
     return 0
@@ -157,16 +187,15 @@ def _repro(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command == "run":
-        return _run(args)
-    if args.command == "replay":
-        return _replay(args)
-    if args.command == "shrink":
-        return _shrink(args)
-    if args.command == "repro":
-        return _repro(args)
-    parser.print_help()
-    return 0
+    commands = {"run": _run, "replay": _replay, "shrink": _shrink, "repro": _repro}
+    if args.command not in commands:
+        parser.print_help()
+        return 0
+    try:
+        return commands[args.command](args)
+    except UsageError as exc:
+        print(f"tanglefuzz {args.command}: error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

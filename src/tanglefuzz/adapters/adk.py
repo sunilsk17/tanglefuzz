@@ -20,11 +20,16 @@ import random
 from collections.abc import AsyncGenerator, Callable, Iterator
 from typing import Any
 
-from google.adk.models.base_llm import BaseLlm
-from google.adk.models.llm_request import LlmRequest
-from google.adk.models.llm_response import LlmResponse
-from google.adk.sessions.state import State
-from google.genai import types
+from tanglefuzz.adapters import missing_framework
+
+try:
+    from google.adk.models.base_llm import BaseLlm
+    from google.adk.models.llm_request import LlmRequest
+    from google.adk.models.llm_response import LlmResponse
+    from google.adk.sessions.state import State
+    from google.genai import types
+except ImportError as exc:  # pragma: no cover (depends on what is installed)
+    raise missing_framework("Google ADK", "adk", exc) from exc
 
 from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind

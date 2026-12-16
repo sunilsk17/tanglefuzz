@@ -24,11 +24,16 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Sequence
 from typing import Any
 
-from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
-from langgraph.store.base import BaseStore, GetOp, Op, PutOp, Result
-from pydantic import ConfigDict, Field
+from tanglefuzz.adapters import missing_framework
+
+try:
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+    from langgraph.store.base import BaseStore, GetOp, Op, PutOp, Result
+    from pydantic import ConfigDict, Field
+except ImportError as exc:  # pragma: no cover (depends on what is installed)
+    raise missing_framework("LangGraph", "langgraph", exc) from exc
 
 from tanglefuzz.checkers import Violation
 from tanglefuzz.controller import Clock, current, gate, gate_sync, register_runtime_patch

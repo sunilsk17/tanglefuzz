@@ -24,6 +24,14 @@ def test_agent_parallel_function_calls_reorder() -> None:
     assert report.failures[0].deterministic is True
 
 
+def test_streamed_agent_run_is_controlled_too() -> None:
+    fifo = tf.explore(p.agent_tool_reordering_streamed, strategy="fifo", schedules=3)
+    assert fifo.ok, fifo.summary()
+    report = tf.explore(p.agent_tool_reordering_streamed, strategy="pos", schedules=20)
+    assert "effects ran as" in str(report.failures[0].violations)
+    assert report.failures[0].deterministic is True
+
+
 def test_superstep_siblings_see_pending_writes() -> None:
     report = tf.explore(p.superstep_sees_sibling_writes, strategy="pos", schedules=10)
     assert len(report.failures) == 1  # stop_after=1; fails on every schedule

@@ -29,6 +29,14 @@ def test_parallel_function_tools_reorder_effects() -> None:
     assert report.failures[0].deterministic is True
 
 
+def test_streamed_run_is_controlled_too() -> None:
+    fifo = tf.explore(p.tool_reordering_streamed, strategy="fifo", schedules=3)
+    assert fifo.ok, fifo.summary()
+    report = tf.explore(p.tool_reordering_streamed, strategy="pos", schedules=20)
+    assert "effects ran as" in str(report.failures[0].violations)
+    assert report.failures[0].deterministic is True
+
+
 def test_shared_run_context_lost_update() -> None:
     report = tf.explore(p.context_lost_update, strategy="fifo", schedules=1)
     (failure,) = report.failures

@@ -2,7 +2,8 @@
 
 - :class:`PolicyModel`: a ``Model`` whose output is a deterministic function of the input
   items the agent sent; parks at ``llm.deliver`` before returning. Records which batch
-  and position every function call came from.
+  and position every function call came from. Works with ``Runner.run`` and
+  ``Runner.run_streamed``.
 - :func:`gate_tool` / :func:`gate_tools`: wrap ``FunctionTool``s so each call records
   start and commit and parks before its body runs.
 - :class:`GatedSession`: wraps a ``Session`` so writes park at ``persist.write`` and the
@@ -21,19 +22,27 @@ import dataclasses
 import itertools
 import json
 import random
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from typing import Any
 
-from agents.items import ModelResponse
-from agents.memory.session import SessionABC
-from agents.models.interface import Model
-from agents.tool import FunctionTool, Tool
-from agents.usage import Usage
-from openai.types.responses import (
-    ResponseFunctionToolCall,
-    ResponseOutputMessage,
-    ResponseOutputText,
-)
+from tanglefuzz.adapters import missing_framework
+
+try:
+    from agents.items import ModelResponse
+    from agents.memory.session import SessionABC
+    from agents.models.interface import Model
+    from agents.tool import FunctionTool, Tool
+    from agents.usage import Usage
+    from openai.types.responses import (
+        Response,
+        ResponseCompletedEvent,
+        ResponseFunctionToolCall,
+        ResponseOutputItemDoneEvent,
+        ResponseOutputMessage,
+        ResponseOutputText,
+    )
+except ImportError as exc:  # pragma: no cover (depends on what is installed)
+    raise missing_framework("the OpenAI Agents SDK", "openai-agents", exc) from exc
 
 from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind
@@ -112,21 +121,9 @@ class PolicyModel(Model):
         self.agent = agent
         self.calls = 0
 
-    async def get_response(
-        self,
-        system_instructions: str | None,
-        input: str | list[Any],
-        model_settings: Any,
-        tools: list[Any],
-        output_schema: Any,
-        handoffs: list[Any],
-        tracing: Any,
-        *,
-        previous_response_id: str | None = None,
-        conversation_id: str | None = None,
-        prompt: Any = None,
-        **kwargs: Any,
-    ) -> ModelResponse:
+    async def _respond(self, input: str | list[Any]) -> tuple[list[Any], str]:
+        """Run the policy, record the batch of each function call, park at
+        ``llm.deliver``; shared by the plain and the streamed path."""
         self.calls += 1
         items = [{"role": "user", "content": input}] if isinstance(input, str) else list(input)
         reply = self.policy(items)
@@ -143,10 +140,67 @@ class PolicyModel(Model):
             for i, item in enumerate(tool_calls):
                 batches[item.call_id] = (response_id, i)
         await gate(GateKind.LLM_DELIVER, None, agent=self.agent)
+        return output, response_id
+
+    async def get_response(
+        self,
+        system_instructions: str | None,
+        input: str | list[Any],
+        model_settings: Any,
+        tools: list[Any],
+        output_schema: Any,
+        handoffs: list[Any],
+        tracing: Any,
+        *,
+        previous_response_id: str | None = None,
+        conversation_id: str | None = None,
+        prompt: Any = None,
+        **kwargs: Any,
+    ) -> ModelResponse:
+        output, response_id = await self._respond(input)
         return ModelResponse(output=output, usage=Usage(), response_id=response_id)
 
-    def stream_response(self, *args: Any, **kwargs: Any) -> Any:
-        raise NotImplementedError("PolicyModel does not stream yet")
+    async def stream_response(
+        self,
+        system_instructions: str | None,
+        input: str | list[Any],
+        model_settings: Any,
+        tools: list[Any],
+        output_schema: Any,
+        handoffs: list[Any],
+        tracing: Any,
+        *,
+        previous_response_id: str | None = None,
+        conversation_id: str | None = None,
+        prompt: Any = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[Any]:
+        """The streamed form of :meth:`get_response`: one ``output_item.done`` event
+        per output item, then ``response.completed`` with the whole response."""
+        output, response_id = await self._respond(input)
+        seq = itertools.count()
+        for index, item in enumerate(output):
+            yield ResponseOutputItemDoneEvent(
+                type="response.output_item.done",
+                item=item,
+                output_index=index,
+                sequence_number=next(seq),
+            )
+        response = Response(
+            id=response_id,
+            created_at=0,
+            model="scripted",
+            object="response",
+            output=output,
+            tool_choice="auto",
+            tools=[],
+            top_p=None,
+            parallel_tool_calls=True,
+            status="completed",
+        )  # no usage: its detail fields differ between openai releases
+        yield ResponseCompletedEvent(
+            type="response.completed", response=response, sequence_number=next(seq)
+        )
 
 
 def gate_tool(tool: FunctionTool) -> FunctionTool:

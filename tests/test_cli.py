@@ -71,3 +71,55 @@ def test_shrink_and_repro(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
     )
     assert run.returncode == 1, run.stderr
     assert "lost update" in run.stdout
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["run", "no_such_module:fn"], "cannot load target 'no_such_module:fn'"),
+        (["run", "tests.test_core:no_such_fn"], "cannot load target"),
+        (["run", "tests.test_core"], "must look like 'module:function'"),
+        (["replay", "missing.json"], "cannot read missing.json"),
+        (["shrink", "missing.json"], "cannot read missing.json"),
+        (["repro", "missing.json", "-o", "x.py"], "cannot read missing.json"),
+    ],
+)
+def test_bad_inputs_give_one_line_errors(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(argv) == 2
+    err = capsys.readouterr().err
+    assert message in err
+    assert "Traceback" not in err
+
+
+def test_not_a_schedule_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    junk = tmp_path / "junk.json"
+    junk.write_text("not json")
+    assert main(["replay", str(junk)]) == 2
+    assert "is not a schedule file" in capsys.readouterr().err
+    junk.write_text('{"target": "tests.test_core:lost_update"}')
+    assert main(["replay", str(junk)]) == 2
+    assert "no 'choices' list" in capsys.readouterr().err
+
+
+def test_thread_mode_program_from_the_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["run", "tests.test_threads:thread_lost_update", "--out", str(tmp_path)]
+    assert main([*argv, "--block-timeout", "5"]) == 1
+    (saved,) = tmp_path.glob("failure-*.json")
+    assert main(["replay", str(saved), "--block-timeout", "5"]) == 1
+    assert main(["shrink", str(saved), "--block-timeout", "5"]) == 1
+    clean = ["run", "tests.test_threads:thread_locked_update", "--schedules", "20"]
+    assert main([*clean, "--out", str(tmp_path / "clean")]) == 0
+    assert "no violations" in capsys.readouterr().out
+
+
+def test_run_options(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = ["--out", str(tmp_path)]
+    assert main(["run", "tests.test_core:tool_batch", "--check-order", *out]) == 1
+    assert "A6-tool-effect-reordering" in capsys.readouterr().out
+    argv = ["run", "tests.test_core:lost_update", "--strategy", "pct", "--depth", "2"]
+    assert main([*argv, "--schedules", "30", "--all-failures", *out]) == 1
+    assert len(list(tmp_path.glob("failure-pct-*.json"))) > 1
