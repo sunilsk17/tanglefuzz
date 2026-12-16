@@ -19,13 +19,14 @@ CREW = "tests.adapters.crew_programs"
 ADK = "tests.adapters.adk_programs"
 MEM0 = "tests.adapters.mem0_programs"
 MCP = "tests.adapters.mcp_programs"
+LANGMEM = "tests.adapters.langmem_programs"
 
 
 @dataclass(frozen=True)
 class Entry:
     id: str
     framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "adk", "crewai",
-    # "mcp"
+    # "mcp", "mem0", "langmem"
     anomaly: str  # the class from docs/SCOPE.md section 8
     bug: str  # module:function
     kinds: frozenset[str]  # any of these in a schedule's violations = bug found
@@ -457,6 +458,24 @@ ENTRIES: tuple[Entry, ...] = (
         f"{MCP}:parallel_tool_counter_twin",
         source="parallel tools/call on one session",
     ),
+    Entry(
+        "mcp-tool-counter-client",
+        "mcp",
+        "lost update",
+        f"{MCP}:parallel_tool_counter_direct",
+        _k("G-single", "invariant"),
+        f"{MCP}:parallel_tool_counter_direct_twin",
+        source="parallel tools/call through Client(server) (DirectDispatcher)",
+    ),
+    Entry(
+        "mcp-progress-legacy-client",
+        "mcp",
+        "notification reordering (progress after the response)",
+        f"{MCP}:progress_after_result_legacy",
+        _k("invariant"),
+        f"{MCP}:progress_after_result_legacy_twin",
+        source="python-sdk#3747 through Client(server, mode='legacy')",
+    ),
     # --- CrewAI ------------------------------------------------------------------
     Entry(
         "crew-parallel-listeners",
@@ -540,6 +559,51 @@ ENTRIES: tuple[Entry, ...] = (
         f"{MEM0}:faiss_insert_swap_twin",
         source="mem0#8252",
         block_timeout=5,
+    ),
+    Entry(
+        "mem0-entity-upsert",
+        "mem0",
+        "check-then-insert / lost update (entity store)",
+        f"{MEM0}:entity_upsert_race",
+        _k("G-single", "G0", "invariant"),
+        f"{MEM0}:entity_upsert_race_twin",
+        source="mem0#6243 (needs spaCy en_core_web_sm)",
+    ),
+    Entry(
+        "mem0-entity-remove",
+        "mem0",
+        "lost update (entity store)",
+        f"{MEM0}:entity_remove_race",
+        _k("G-single", "G0", "invariant"),
+        f"{MEM0}:entity_remove_race_twin",
+        source="mem0#6243 (needs spaCy en_core_web_sm)",
+    ),
+    Entry(
+        "langmem-profile-lost-update",
+        "langmem",
+        "lost update",
+        f"{LANGMEM}:profile_lost_update",
+        _k("G-single", "invariant"),
+        f"{LANGMEM}:profile_lost_update_twin",
+        source="langmem#227 (case 1)",
+    ),
+    Entry(
+        "langmem-cold-start-duplicates",
+        "langmem",
+        "check-then-insert (duplicate)",
+        f"{LANGMEM}:cold_start_duplicates",
+        _k("G-single", "invariant"),
+        f"{LANGMEM}:cold_start_duplicates_twin",
+        source="langmem#227 (case 2)",
+    ),
+    Entry(
+        "langmem-delete-resurrected",
+        "langmem",
+        "lost delete (resurrection)",
+        f"{LANGMEM}:deleted_memory_resurrected",
+        _k("G-single", "invariant"),
+        f"{LANGMEM}:deleted_memory_resurrected_twin",
+        source="langmem#217 (concurrent form)",
     ),
 )
 

@@ -398,3 +398,93 @@ async def parallel_tool_counter(env: tf.Env) -> None:
 async def parallel_tool_counter_twin(env: tf.Env) -> None:
     """The same tool under a lock."""
     await _parallel_calls(env, anyio.Lock())
+
+
+# --- the high-level in-process client: Client(server), DirectDispatcher -----------------
+
+
+async def _parallel_calls_direct(env: tf.Env, lock: anyio.Lock | None) -> None:
+    server, state = _counter_server(env, lock)
+    async with Client(server) as client, anyio.create_task_group() as tg:
+        for _ in range(2):
+            tg.start_soon(client.call_tool, "add_visit", {})
+    visits = state.snapshot()["visits"]
+    env.invariant(visits == 2, f"visits={visits}")
+
+
+async def parallel_tool_counter_direct(env: tf.Env) -> None:
+    """``parallel_tool_counter`` through ``Client(server)``, the SDK's documented
+    in-process client. Its default ``mode="auto"`` uses a ``DirectDispatcher`` pair (no
+    JSON-RPC, no streams); each call still runs the tool in its own caller task, so the
+    read-await-write loses an update the same way."""
+    await _parallel_calls_direct(env, None)
+
+
+async def parallel_tool_counter_direct_twin(env: tf.Env) -> None:
+    """The same tool under a lock, through ``Client(server)``."""
+    await _parallel_calls_direct(env, anyio.Lock())
+
+
+async def _progress_events(env: tf.Env, client: Client) -> list[str]:
+    events: list[str] = []
+
+    async def on_progress(progress: float, total: float | None, message: str | None) -> None:
+        await _think()  # the UI update
+        events.append(f"progress {progress:g}")
+
+    await client.call_tool("work", {}, progress_callback=on_progress)
+    events.append("returned")
+    await anyio.sleep(1)  # let stragglers land
+    return events
+
+
+async def progress_in_order_direct(env: tf.Env) -> None:
+    """#3747's program through ``Client(server)``: the direct dispatcher awaits each
+    progress callback inline in the server handler, so callbacks run in order and before
+    ``call_tool`` returns. #3747 is specific to the JSON-RPC paths."""
+    async with Client(_progress_server()) as client:
+        events = await _progress_events(env, client)
+    want = ["progress 1", "progress 2", "progress 3", "returned"]
+    env.invariant(events == want, f"events {events}")
+
+
+async def progress_after_result_legacy(env: tf.Env) -> None:
+    """#3747 through ``Client(server, mode="legacy")``: the high-level client over the
+    SDK's in-memory JSON-RPC transport, where the bug reproduces."""
+    async with Client(_progress_server(), mode="legacy") as client:
+        events = await _progress_events(env, client)
+    want = ["progress 1", "progress 2", "progress 3", "returned"]
+    env.invariant(events == want, f"events {events}")
+
+
+async def progress_handoff_any_start_order(env: tf.Env) -> None:
+    """``progress_after_result_twin`` with :func:`tmcp.gate_progress`: each spawned
+    callback parks before it starts, so callbacks that never await can still start out of
+    order. Stock asyncio starts tasks FIFO and never does this; trio, whose run queue
+    order is randomised, can. Shows that the twin's workaround relies on asyncio."""
+    tmcp.gate_progress()
+    await progress_after_result_twin(env)
+
+
+async def progress_after_result_legacy_twin(env: tf.Env) -> None:
+    """The ordered-consumer workaround through ``Client(server, mode="legacy")``."""
+    events: list[str] = []
+    send, receive = anyio.create_memory_object_stream[float](10)
+
+    async def on_progress(progress: float, total: float | None, message: str | None) -> None:
+        send.send_nowait(progress)
+
+    async def consumer() -> None:
+        async with receive:
+            async for progress in receive:
+                await _think()  # the UI update
+                events.append(f"progress {progress:g}")
+
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(consumer)
+        async with Client(_progress_server(), mode="legacy") as client:
+            await client.call_tool("work", {}, progress_callback=on_progress)
+        send.close()
+    events.append("returned")
+    want = ["progress 1", "progress 2", "progress 3", "returned"]
+    env.invariant(events == want, f"events {events}")

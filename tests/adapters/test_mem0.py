@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 from collections.abc import Callable
 from typing import Any
 
@@ -110,3 +111,33 @@ def test_policy_helpers() -> None:
     assert abs(sum(v * v for v in vec) - 1) < 1e-9
     with pytest.raises(TypeError):
         tm.faiss_race_points(object())
+
+
+needs_spacy_model = pytest.mark.skipif(
+    importlib.util.find_spec("en_core_web_sm") is None,
+    reason="mem0's entity extraction needs spaCy's en_core_web_sm",
+)
+
+
+@needs_spacy_model
+def test_entity_upsert_race_6243() -> None:
+    (failure,) = tf.explore(p.entity_upsert_race, strategy="fifo", schedules=1).failures
+    assert {"G-single", "invariant"} <= {v.kind for v in failure.violations}
+    assert "[('Alice', 1), ('Alice', 1)]" in str(failure.violations)
+    assert failure.deterministic is True
+
+
+@needs_spacy_model
+def test_entity_remove_race_6243() -> None:
+    report = tf.explore(p.entity_remove_race, strategy="random", schedules=20)
+    assert "invariant" in kinds(report)
+    assert "still linked" in str(report.failures[0].violations)
+    assert report.failures[0].deterministic is True
+
+
+@needs_spacy_model
+@pytest.mark.parametrize("program", [p.entity_upsert_race_twin, p.entity_remove_race_twin])
+def test_entity_twins_are_clean(program: Callable[[tf.Env], Any]) -> None:
+    for strategy in ("random", "pos"):
+        report = tf.explore(program, strategy=strategy, schedules=15)
+        assert report.ok, report.summary()

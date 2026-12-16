@@ -86,18 +86,75 @@ livelock in any run. Two things needed handling:
 
 ## Limitations
 
-- Progress callbacks are spawned as tasks by the SDK; the adapter does not gate the spawn,
-  so a callback is reorderable only at its own awaits, as on stock asyncio. On trio, whose
-  run queue order is randomised, even a callback that never awaits could run late; the
-  twin's guarantee holds only on asyncio.
+- Progress callbacks are not gated by default (see "Progress-delivery gates"): a callback
+  is reorderable only at its own awaits, as on stock asyncio. `tmcp.gate_progress()`
+  models trio-like start order and is opt-in per schedule.
 - Delivery on one in-memory or stdio connection is FIFO per direction, as on the real
   transports. The gates reorder the senders (concurrent writers) and the receiving side's
   handling, not messages inside one stream. Streamable HTTP POSTs are independent requests;
   the programs add a gate before each POST to model network latency.
-- Only the 2.x `JSONRPCDispatcher` path is hooked. The in-process `DirectDispatcher`
-  (`Client(server)`) is not gated, and 1.x (`BaseSession`, `RequestResponder`) has no
-  adapter: #2416 on 1.30.0 is shown by a stock repro only.
+- 2.x only: the `JSONRPCDispatcher` path and the in-process `DirectDispatcher`
+  (`Client(server)`) are hooked; 1.x (`BaseSession`, `RequestResponder`) has no adapter:
+  #2416 on 1.30.0 is shown by a stock repro only. On the direct path the send gate's key
+  is `mcp:<method>` (the request id is assigned by the receiving side), and cancellation
+  is an anyio scope cancel through the direct await, so `mcp.cancel` is not recorded.
 - The streamable HTTP programs drive the ASGI app directly; the SDK's own
   `streamable_http_client` (with resumption, `Last-Event-ID`, GET streams) is not covered,
   nor are OAuth refresh races (#2847) or the session-group issues (#3490).
 - Scripted, in-process only: no stdio subprocess and no real network.
+
+## The high-level client: `Client(server)`
+
+mcp 2.3.0 documents `Client(server)` (`mcp.client.Client`) as the in-process client for
+testing; `create_connected_server_and_client_session` no longer exists in 2.3.0 (searched
+the installed package). `Client(server)` has two paths:
+
+- `mode="auto"` (the default): a `DirectDispatcher` pair. No streams, no JSON-RPC
+  framing, no initialize handshake; `send_raw_request` awaits the server's
+  `ServerRunner.on_request` directly, through `modern_on_request` and `serve_one`.
+- `mode="legacy"`: `InMemoryTransport` and the `JSONRPCDispatcher`, which was already
+  hooked.
+
+The runtime patch now also covers the direct path: `DirectDispatcher.run` labels both ends
+(`client`, `server`, ...), `send_raw_request` and `notify` pass a `route` send gate,
+each inbound request passes a `route` deliver gate keyed `mcp:<request id>` (in the
+`ServerRunner._on_request` wrapper, when the transport kind is `direct`), and the
+`tool.start`/`tool.commit` gates and `tool` history apply unchanged.
+`_DirectDispatchContext` carries the server connection's label, so tool call ids are
+prefixed after the first connection as on the JSON-RPC path.
+
+| Program | Path | Result |
+|---|---|---|
+| `parallel_tool_counter_direct`, twin `parallel_tool_counter_direct_twin` | `Client(server)` | Lost update reproduces (G-single + invariant); twin clean. Stock: `repros/mcp_client_paths.py` (`visits=1`). |
+| `progress_after_result_legacy`, twin `progress_after_result_legacy_twin` | `Client(server, mode="legacy")` | #3747 reproduces; twin clean. Stock: `['returned', 'progress 3', 'progress 2', 'progress 1']`. |
+| `progress_in_order_direct` | `Client(server)` | #3747 does **not** apply: `_DirectDispatchContext.progress` awaits the callback inline inside the server handler, so callbacks run in order and before `call_tool` returns (clean in every schedule; also with progress gates on). |
+
+Benchmark (`--only mcp-tool-counter-client`, `--only mcp-progress-legacy`, 5 seeds x 50
+schedules):
+
+| entry | fifo | random | pct-d2 | pct-d3 | pos | twin FP |
+|---|---|---|---|---|---|---|
+| mcp-tool-counter-client | 100% / 1.0 / 100% | 100% / 2.6 / 46% | 80% / 5.5 / 8% | 100% / 5.6 / 13% | 100% / 7.6 / 19% | 0% |
+| mcp-progress-legacy-client | 0% / - / 0% | 100% / 2.6 / 39% | 100% / 2.6 / 41% | 100% / 4.0 / 28% | 100% / 2.6 / 58% | 0% |
+
+Twins: 0 false positives in 250 schedules per strategy.
+
+## Progress-delivery gates
+
+`tmcp.gate_progress()` (call it at the start of a program; it holds for that schedule)
+adds a `route` gate with `op="progress"`, key `mcp:<request id>`, before every progress
+callback delivery:
+
+- JSON-RPC path: `_shielded_progress` is wrapped while `_dispatch_notification` handles a
+  `notifications/progress`, so each spawned callback task parks before its first line.
+- Direct path: `_DirectDispatchContext.progress` parks before awaiting the callback.
+
+What it changes: on the JSON-RPC path callbacks can *start* in any order, even callbacks
+that never await. Stock asyncio starts tasks FIFO and cannot do that; trio (randomised run
+queue) can. It is therefore off by default, and the existing twin, whose callback hands
+updates to an ordered consumer without awaiting, stays a valid twin.
+`progress_handoff_any_start_order` (the twin with gates on) fails (POS 23/50, random
+22/50): the hand-off workaround is asyncio-only. With gates on, #3747's program is found
+a bit more often (POS 34/50 vs 29/50, random 30/50 vs 19/50). On the direct path the
+gate adds a scheduling point inside the server handler and changes nothing observable for
+#3747 (still in order).

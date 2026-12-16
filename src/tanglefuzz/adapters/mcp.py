@@ -23,8 +23,21 @@ gate key is ``mcp:<request id>`` (``repr`` of the id, so ``7`` and ``"7"`` diffe
   recorded (``mcp.cancel`` ops); :func:`cancel_targets` checks it hit exactly the id
   named.
 
-The SDK spawns each progress callback as its own task; the adapter does not gate that
-spawn, so a callback can only be reordered at its own awaits, as on stock asyncio.
+The high-level in-process client, ``Client(server)`` (default ``mode="auto"``), does not
+use JSON-RPC: it wires a ``DirectDispatcher`` pair whose requests call the server's
+``ServerRunner`` directly. The same patch covers it: ``DirectDispatcher.run`` labels the
+two ends, ``send_raw_request``/``notify`` get the ``route`` send gate, each inbound request
+gets a ``route`` deliver gate keyed by its (synthesized) request id, and the tool gates sit
+in ``ServerRunner._on_request`` as on the JSON-RPC path. ``Client(server, mode="legacy")``
+goes through ``InMemoryTransport`` and the JSON-RPC dispatcher.
+
+Progress callbacks: on the JSON-RPC path the SDK spawns each callback as its own task;
+on the direct path the server handler awaits the callback inline. By default neither is
+gated, so a callback is reorderable only at its own awaits, as on stock asyncio. With
+:func:`gate_progress` (per schedule) every delivery parks first at a ``route`` gate
+(``op="progress"``, key ``mcp:<request id>``). On the JSON-RPC path that lets callbacks
+*start* in any order, which stock asyncio (FIFO task start) cannot do but trio (randomised
+run queue) can; on the direct path it adds a point inside the server handler.
 Logging from ``mcp``, ``httpx`` and ``httpx2`` is quieted, the Streamable HTTP
 session manager's ``uuid4`` follows the seeded one, and sse_starlette's uvicorn
 shutdown watcher (a task that polls every 0.5 s for as long as the loop runs) is not
@@ -49,6 +62,7 @@ try:
     import anyio
     from mcp.server import runner as _runner
     from mcp.server import streamable_http_manager as _shttp_manager
+    from mcp.shared import direct_dispatcher as _dd
     from mcp.shared import jsonrpc_dispatcher as _jd
     from mcp.shared.dispatcher import coerce_request_id
     from mcp.shared.memory import create_client_server_memory_streams
@@ -68,6 +82,7 @@ from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind, History, OpType
 
 _LABELS = "mcp.labels"  # ctl.meta: per-side counters for connection labels
+_PROGRESS = "mcp.progress_gates"  # ctl.meta: gate progress deliveries in this schedule
 _LABEL_ATTR = "_tanglefuzz_label"
 _QUIET = ("mcp", "httpx", "httpx2", "sse_starlette")
 
@@ -90,6 +105,36 @@ def set_label(dispatcher: Any, side: str) -> str:
     name = side if counts[side] == 1 else f"{side}#{counts[side]}"
     setattr(dispatcher, _LABEL_ATTR, name)
     return name
+
+
+def gate_progress(enabled: bool = True) -> None:
+    """Gate every progress-callback delivery in the current schedule (``route`` gate,
+    ``op="progress"``, keyed by the request id). Off by default: on the JSON-RPC path it
+    lets spawned callbacks start out of order, which stock asyncio never does (see the
+    module docstring). No effect outside a schedule."""
+    ctl = current()
+    if ctl is not None:
+        ctl.meta[_PROGRESS] = enabled
+
+
+def _progress_gated() -> bool:
+    ctl = current()
+    return ctl is not None and bool(ctl.meta.get(_PROGRESS))
+
+
+def _conn_label(dctx: Any) -> str:
+    """The server connection label behind a dispatch context (unwrapping the SDK's
+    delegating contexts)."""
+    for _ in range(4):
+        if dctx is None:
+            break
+        if hasattr(dctx, _LABEL_ATTR):
+            return str(getattr(dctx, _LABEL_ATTR))
+        dispatcher = getattr(dctx, "_dispatcher", None)
+        if dispatcher is not None:
+            return label(dispatcher)
+        dctx = getattr(dctx, "_inner", None)
+    return "?"
 
 
 def _side_of(on_request: Any) -> str:
@@ -129,6 +174,15 @@ def _protocol_gates(rng: random.Random, clock: Clock) -> Iterator[None]:
     real_dispatch: Any = dispatcher_cls._dispatch
     real_notification: Any = dispatcher_cls._dispatch_notification
     real_on_request: Any = runner_cls._on_request
+    direct_cls = _dd.DirectDispatcher
+    direct_ctx_cls = _dd._DirectDispatchContext
+    real_direct_run: Any = direct_cls.run
+    real_direct_send: Any = direct_cls.send_raw_request
+    real_direct_notify: Any = direct_cls.notify
+    real_make_context: Any = direct_cls._make_context
+    real_direct_progress: Any = direct_ctx_cls.progress
+    real_shielded: Any = _jd._shielded_progress
+    progress_token: list[Any] = [None]  # set while _dispatch_notification runs (sync)
     loggers = [logging.getLogger(name) for name in _QUIET]
     levels = [lg.level for lg in loggers]
 
@@ -162,8 +216,23 @@ def _protocol_gates(rng: random.Random, clock: Clock) -> Iterator[None]:
             )
         await real_dispatch(self, item, *args)
 
+    def shielded_progress(fn: Any) -> Any:
+        wrapped = real_shielded(fn)
+        token = progress_token[0]
+        if not _progress_gated():
+            return wrapped
+
+        async def gated(progress: float, total: float | None, message: str | None) -> None:
+            await gate(GateKind.ROUTE, key(token), op="progress", progress=progress)
+            await wrapped(progress, total, message)
+
+        return gated
+
     def notification(self: Any, msg: Any, *args: Any) -> None:
         ctl = current()
+        if msg.method == "notifications/progress":
+            params = msg.params or {}
+            progress_token[0] = params.get("progressToken")
         if ctl is not None and msg.method == "notifications/cancelled":
             rid = _jd.cancelled_request_id_from_params(msg.params)
             entry = self._in_flight.get(coerce_request_id(rid)) if rid is not None else None
@@ -178,17 +247,75 @@ def _protocol_gates(rng: random.Random, clock: Clock) -> Iterator[None]:
                     "target": None if entry is None else key(target),
                 },
             )
-        real_notification(self, msg, *args)
+        try:
+            real_notification(self, msg, *args)
+        finally:
+            progress_token[0] = None
+
+    # --- DirectDispatcher: Client(server) in its default mode
+
+    async def direct_run(self: Any, on_request: Any, on_notify: Any, *a: Any, **kw: Any) -> None:
+        if not hasattr(self, _LABEL_ATTR):
+            set_label(self, _side_of(on_request))
+        await real_direct_run(self, on_request, on_notify, *a, **kw)
+
+    async def direct_send(self: Any, method: str, params: Any, opts: Any = None) -> dict[str, Any]:
+        rid = (opts or {}).get("request_id")
+        await gate(
+            GateKind.ROUTE,
+            _gate_key(rid, method),
+            op="send",
+            side=label(self),
+            msg="request",
+            method=method,
+        )
+        result: dict[str, Any] = await real_direct_send(self, method, params, opts)
+        return result
+
+    async def direct_notify(self: Any, method: str, params: Any, opts: Any = None) -> None:
+        await gate(
+            GateKind.ROUTE,
+            _gate_key(None, method),
+            op="send",
+            side=label(self),
+            msg="notification",
+            method=method,
+        )
+        await real_direct_notify(self, method, params, opts)
+
+    def make_context(self: Any, *args: Any, **kwargs: Any) -> Any:
+        dctx = real_make_context(self, *args, **kwargs)
+        setattr(dctx, _LABEL_ATTR, label(self))
+        return dctx
+
+    async def direct_progress(
+        self: Any, progress: float, total: float | None = None, message: str | None = None
+    ) -> None:
+        if self._on_progress is not None and _progress_gated():
+            await gate(GateKind.ROUTE, key(self.request_id), op="progress", progress=progress)
+        await real_direct_progress(self, progress, total, message)
 
     async def on_request(
         self: Any, dctx: Any, method: str, params: Mapping[str, Any] | None
     ) -> dict[str, Any]:
         ctl = current()
+        conn = _conn_label(dctx)
+        transport = getattr(dctx, "transport", None)
+        if ctl is not None and getattr(transport, "kind", None) == _dd.DIRECT_TRANSPORT_KIND:
+            # Client(server): the request arrives as a direct call (the JSON-RPC path has
+            # its deliver gate in _dispatch)
+            await gate(
+                GateKind.ROUTE,
+                key(dctx.request_id),
+                op="deliver",
+                side=conn,
+                msg="request",
+                method=method,
+            )
         if method != "tools/call" or ctl is None:
             plain: dict[str, Any] = await real_on_request(self, dctx, method, params)
             return plain
         name = str((params or {}).get("name", "?"))
-        conn = label(getattr(dctx, "_dispatcher", None))
         rid = str(dctx.request_id)
         call_id = rid if conn in ("server", "?") else f"{conn}:{rid}"
         ctl.tool_start(call_id, name, request=key(dctx.request_id))
@@ -212,6 +339,12 @@ def _protocol_gates(rng: random.Random, clock: Clock) -> Iterator[None]:
         (dispatcher_cls, "_dispatch", dispatch),
         (dispatcher_cls, "_dispatch_notification", notification),
         (runner_cls, "_on_request", on_request),
+        (_jd, "_shielded_progress", shielded_progress),
+        (direct_cls, "run", direct_run),
+        (direct_cls, "send_raw_request", direct_send),
+        (direct_cls, "notify", direct_notify),
+        (direct_cls, "_make_context", make_context),
+        (direct_ctx_cls, "progress", direct_progress),
         # the seeded uuid4, looked up per call (the module imported the name directly)
         (_shttp_manager, "uuid4", lambda: uuid.uuid4()),
         # sse_starlette polls for a uvicorn shutdown every 0.5 s forever; on virtual time
