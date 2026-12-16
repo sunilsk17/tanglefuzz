@@ -8,6 +8,8 @@ dynamic = ["version"]
 description = "Finds concurrency bugs in multi-agent AI frameworks by controlling and exploring how agent steps interleave."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "Sunil Kumar" }]
 keywords = ["agents", "llm", "concurrency", "testing", "fuzzing", "jepsen", "pct"]
 classifiers = [

@@ -182,7 +182,8 @@ order), so "found" at a coarse level can just be FIFO's answer.
 
 ## Not done yet
 
-- **RQ6** (do found bugs survive real LLMs): needs API keys and the owner's go-ahead.
+- **RQ6** (do found bugs survive real LLMs): skipped by the owner's decision. Every
+  result here comes from scripted models.
 - **RQ7** (task-outcome impact study): stretch goal.
 - Elle cross-check of the dependency-graph checker; external validity runs over each
   framework's own examples and test suites.

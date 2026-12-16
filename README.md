@@ -94,7 +94,12 @@ uv run mypy
 - `tests/`: tests, including the framework corpus programs in `tests/adapters/`.
 - `bench/`: AgentSCTBench and the evaluation scripts.
 - `repros/`: stand-alone reproductions on stock frameworks, without tanglefuzz.
+- `docs/upstream/`: draft upstream reports (not posted).
 - `docs/STATUS.md`, `docs/FINDINGS.md`, `docs/BUGS.md`, `docs/EVALUATION.md`: progress and results.
 - `docs/research/agentic-ai-frontier-directions.md`: the landscape report that led to this project.
 - `docs/research/frontier-notes/`: source notes behind that report.
 - `docs/research/scope-notes/`: research on framework internals, concurrency-testing methods, prior work and venues, used to write the scope.
+
+## Licence
+
+Apache License 2.0; see [LICENSE](LICENSE). Copyright 2026 Sunil Kumar.
