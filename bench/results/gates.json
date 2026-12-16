@@ -3029,6 +3029,98 @@
    "seconds": 3.665108122999982
   },
   {
+   "entry": "adk-workflow-join-loop",
+   "strategy": "pos@llm",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    5,
+    3,
+    1,
+    2,
+    4,
+    6,
+    4
+   ],
+   "hits": 182,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 8.747727749999996
+  },
+  {
+   "entry": "adk-workflow-join-loop",
+   "strategy": "pos@tools",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    5,
+    3,
+    1,
+    2,
+    4,
+    6,
+    4
+   ],
+   "hits": 182,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 8.872616585999992
+  },
+  {
+   "entry": "adk-workflow-join-loop",
+   "strategy": "pos@state",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    5,
+    3,
+    1,
+    2,
+    4,
+    6,
+    4
+   ],
+   "hits": 182,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 8.638164958000004
+  },
+  {
+   "entry": "adk-workflow-join-loop",
+   "strategy": "pos",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    5,
+    3,
+    1,
+    2,
+    4,
+    6,
+    4
+   ],
+   "hits": 182,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 8.814666102999993
+  },
+  {
    "entry": "crew-parallel-listeners",
    "strategy": "pos@llm",
    "explorations": 10,

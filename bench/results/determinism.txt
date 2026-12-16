@@ -34,9 +34,10 @@ adk-abort-finished-call      32/32 failing schedules replay identically
 adk-tool-order               41/41 failing schedules replay identically
 adk-tool-counter             33/33 failing schedules replay identically
 adk-parallel-agents          14/14 failing schedules replay identically
-total: 1195/1195
+adk-workflow-join-loop       24/24 failing schedules replay identically
+total: 1219/1219
 crew-parallel-listeners      17/17 failing schedules replay identically
 crew-async-same-agent        50/50 failing schedules replay identically
 total: 67/67
 
-combined total: 1262/1262 (1195 default environment + 67 CrewAI environment)
+combined total: 1286/1286 (1219 default environment + 67 CrewAI environment)

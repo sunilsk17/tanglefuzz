@@ -70,9 +70,9 @@ replay command.
 
 ## Benchmark
 
-`bench/` holds AgentSCTBench: 38 programs with known concurrency bugs (14 framework-free
+`bench/` holds AgentSCTBench: 39 programs with known concurrency bugs (14 framework-free
 patterns plus LangGraph, OpenAI Agents SDK, Agent Framework, Google ADK and CrewAI
-programs), 23 of them with a fixed twin. `python -m bench.evaluate` compares the strategies; see
+programs), 24 of them with a fixed twin. `python -m bench.evaluate` compares the strategies; see
 [`bench/README.md`](bench/README.md).
 
 ## Development

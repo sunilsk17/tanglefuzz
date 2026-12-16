@@ -38,7 +38,8 @@ Stress mode: up to 1 ms of random delay at every gate, 200 runs per entry (20 fo
 | adk-tool-order | 157/200 (78%) | 1 | 2.0 | 0% | 84% | 82% |
 | adk-tool-counter | 193/200 (96%) | 1 | 2.1 | 100% | 75% | 67% |
 | adk-parallel-agents | 149/200 (74%) | 1 | 2.1 | 100% | 40% | 21% |
+| adk-workflow-join-loop | 0/200 (0%) | - | 4.2 | 0% | 25% | 34% |
 | crew-parallel-listeners | 89/200 (44%) | 1 | 1.7 | 100% | 48% | 42% |
 | crew-async-same-agent | 200/200 (100%) | 1 | 6.5 | 100% | 100% | 100% |
 
-Stress found 36 of 38 entries at least once; median hit rate 100%.
+Stress found 36 of 39 entries at least once; median hit rate 100%.

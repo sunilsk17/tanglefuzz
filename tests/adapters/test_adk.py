@@ -46,3 +46,11 @@ def test_abort_drops_finished_call() -> None:
     report = tf.explore(p.abort_keeps_finished_call, strategy="pos", schedules=30)
     assert "finished create_ticket lost its state change" in str(report.failures[0].violations)
     assert report.failures[0].deterministic is True
+
+
+def test_workflow_join_mixes_iterations() -> None:
+    assert tf.explore(p.join_mixes_iterations, strategy="fifo", schedules=3).ok
+    report = tf.explore(p.join_mixes_iterations, strategy="pos", schedules=30)
+    assert "'slow_a': 'a<iter1>'" in str(report.failures[0].violations)
+    assert report.failures[0].deterministic is True
+    assert tf.explore(p.join_mixes_iterations_twin, strategy="pos", schedules=30).ok

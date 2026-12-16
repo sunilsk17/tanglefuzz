@@ -254,6 +254,13 @@
    "seconds": 2.116379960000131
   },
   {
+   "entry": "adk-workflow-join-loop",
+   "runs": 200,
+   "hits": 0,
+   "first": null,
+   "seconds": 4.15699807
+  },
+  {
    "entry": "crew-parallel-listeners",
    "runs": 200,
    "hits": 89,

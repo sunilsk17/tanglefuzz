@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from google.adk import Event
 from google.adk.agents import LlmAgent, ParallelAgent
 from google.adk.runners import InMemoryRunner
 from google.adk.tools.tool_context import ToolContext
+from google.adk.workflow import START, JoinNode, Workflow
 
 import tanglefuzz as tf
 from tanglefuzz.adapters import adk as tadk
@@ -237,3 +239,85 @@ async def abort_keeps_finished_call(env: tf.Env) -> None:
             "ticket" in stored.state,
             f"finished create_ticket lost its state change: {stored.state}",
         )
+
+
+# --- #8011: a Workflow join mixes two loop iterations -----------------------------
+
+JOIN_WANT = [{"b": "b<iter2>", "slow_a": "a<iter2>"}]
+
+
+async def _run_workflow(wf: Workflow) -> None:
+    root: Any = wf  # InMemoryRunner runs a Workflow; its annotation still says agent
+    runner = InMemoryRunner(root, app_name="app")
+    session = await runner.session_service.create_session(app_name="app", user_id="u")
+    async for _ in runner.run_async(
+        user_id="u", session_id=session.id, new_message=tadk.user("go")
+    ):
+        pass
+
+
+def _loop_nodes() -> tuple[list[int], list[Any], Any, Any, Any]:
+    iteration = [0]
+    outs: list[Any] = []
+
+    def x() -> str:
+        iteration[0] += 1
+        return f"iter{iteration[0]}"
+
+    async def slow_a(node_input: str) -> str:
+        await _think()
+        return f"a<{node_input}>"
+
+    def out(node_input: Any) -> None:
+        outs.append(node_input)
+
+    return iteration, outs, x, slow_a, out
+
+
+async def join_mixes_iterations(env: tf.Env) -> None:
+    """ADK #8011 (open): ``x`` fans out to ``slow_a`` and ``b``, both feeding a join.
+    ``b`` restarts the loop once. If iteration 1's ``slow_a`` finishes after the
+    restart, the join fires with it and iteration 2's ``b``, and iteration 2's
+    ``slow_a`` then waits for a ``b`` that never comes."""
+    _, outs, x, slow_a, out = _loop_nodes()
+
+    async def b(node_input: str) -> Event:
+        await _think()
+        route = "retry" if node_input == "iter1" else "go"
+        return Event(output=f"b<{node_input}>", route=route)  # type: ignore[call-arg]
+
+    join = JoinNode(name="join")
+    edges: list[Any] = [
+        (START, x),
+        (x, slow_a, join),
+        (x, b),
+        (b, {"retry": x, "go": join}),
+        (join, out),
+    ]
+    await _run_workflow(Workflow(name="wf", edges=edges))
+    env.invariant(outs == JOIN_WANT, f"join delivered {outs}, expected {JOIN_WANT}")
+
+
+async def join_mixes_iterations_twin(env: tf.Env) -> None:
+    """The same loop with the fan-out and the join inside a nested Workflow, so a
+    restart cannot overlap a branch of the previous iteration."""
+    _, outs, x, slow_a, out = _loop_nodes()
+
+    async def b(node_input: str) -> str:
+        await _think()
+        return f"b<{node_input}>"
+
+    def decide(node_input: dict[str, str]) -> Event:
+        route = "retry" if node_input["b"] == "b<iter1>" else "go"
+        return Event(output=node_input, route=route)  # type: ignore[call-arg]
+
+    join = JoinNode(name="join")
+    round_ = Workflow(name="round", edges=[(START, (slow_a, b)), ((slow_a, b), join)])
+    edges: list[Any] = [
+        (START, x),
+        (x, round_),
+        (round_, decide),
+        (decide, {"retry": x, "go": out}),
+    ]
+    await _run_workflow(Workflow(name="wf", edges=edges))
+    env.invariant(outs == JOIN_WANT, f"join delivered {outs}, expected {JOIN_WANT}")

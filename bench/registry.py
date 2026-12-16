@@ -362,6 +362,15 @@ ENTRIES: tuple[Entry, ...] = (
         _k("invariant"),
         source="ParallelAgent shared state (documented last-writer-wins)",
     ),
+    Entry(
+        "adk-workflow-join-loop",
+        "adk",
+        "stale read (join across loop iterations)",
+        f"{ADK}:join_mixes_iterations",
+        _k("invariant"),
+        f"{ADK}:join_mixes_iterations_twin",
+        source="adk-python#8011",
+    ),
     # --- CrewAI ------------------------------------------------------------------
     Entry(
         "crew-parallel-listeners",
