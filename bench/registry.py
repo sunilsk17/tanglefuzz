@@ -17,12 +17,14 @@ OA = "tests.adapters.oa_programs"
 MAF = "tests.adapters.maf_programs"
 CREW = "tests.adapters.crew_programs"
 ADK = "tests.adapters.adk_programs"
+MCP = "tests.adapters.mcp_programs"
 
 
 @dataclass(frozen=True)
 class Entry:
     id: str
-    framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "adk", "crewai"
+    framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "adk", "crewai",
+    # "mcp"
     anomaly: str  # the class from docs/SCOPE.md section 8
     bug: str  # module:function
     kinds: frozenset[str]  # any of these in a schedule's violations = bug found
@@ -370,6 +372,43 @@ ENTRIES: tuple[Entry, ...] = (
         _k("invariant"),
         f"{ADK}:join_mixes_iterations_twin",
         source="adk-python#8011",
+    ),
+    # --- MCP ---------------------------------------------------------------------
+    Entry(
+        "mcp-progress-after-result",
+        "mcp",
+        "notification reordering (progress after the response)",
+        f"{MCP}:progress_after_result",
+        _k("invariant"),
+        f"{MCP}:progress_after_result_twin",
+        source="python-sdk#3747",
+    ),
+    Entry(
+        "mcp-cancel-other-id",
+        "mcp",
+        "cancellation hits the wrong request",
+        f"{MCP}:cancel_hits_other_id",
+        _k("cancel-wrong-target", "invariant"),
+        f"{MCP}:cancel_hits_other_id_twin",
+        source="python-sdk#3807",
+    ),
+    Entry(
+        "mcp-reused-id-http",
+        "mcp",
+        "lost request (response slot overwritten)",
+        f"{MCP}:reused_id_over_http",
+        _k("invariant"),
+        f"{MCP}:reused_id_over_http_twin",
+        source="python-sdk#2655",
+    ),
+    Entry(
+        "mcp-tool-counter",
+        "mcp",
+        "lost update",
+        f"{MCP}:parallel_tool_counter",
+        _k("G-single", "invariant"),
+        f"{MCP}:parallel_tool_counter_twin",
+        source="parallel tools/call on one session",
     ),
     # --- CrewAI ------------------------------------------------------------------
     Entry(

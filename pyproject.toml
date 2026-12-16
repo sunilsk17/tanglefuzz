@@ -32,9 +32,10 @@ langgraph = ["langgraph>=1.3", "langgraph-prebuilt>=1.1", "langchain-core>=1.9"]
 openai-agents = ["openai-agents>=0.20"]
 agent-framework = ["agent-framework-core>=1.20"]
 adk = ["google-adk>=2.16"]
+mcp = ["mcp>=2.3"]
 # CrewAI pins openai<3, which conflicts with openai-agents: install it on its own
 crewai = ["crewai>=1.15"]
-all = ["tanglefuzz[langgraph,openai-agents,agent-framework,adk]"]
+all = ["tanglefuzz[langgraph,openai-agents,agent-framework,adk,mcp]"]
 
 [project.scripts]
 tanglefuzz = "tanglefuzz.cli:main"
@@ -56,6 +57,7 @@ frameworks = [
     "langgraph-prebuilt==1.1.3",
     "openai-agents==0.27.0",
     "google-adk==2.16.1",
+    "mcp==2.3.0",
 ]
 # CrewAI pins openai<3 and openai-agents 0.27 needs openai>=3: separate environment
 crewai = [
@@ -69,6 +71,10 @@ conflicts = [
     [{ extra = "crewai" }, { extra = "openai-agents" }],
     [{ extra = "crewai" }, { extra = "all" }],
     [{ extra = "crewai" }, { group = "frameworks" }],
+    # CrewAI needs mcp<2; the mcp adapter targets mcp 2.x
+    [{ extra = "crewai" }, { extra = "mcp" }],
+    [{ extra = "mcp" }, { group = "crewai" }],
+    [{ extra = "all" }, { group = "crewai" }],
 ]
 
 [tool.hatch.version]
