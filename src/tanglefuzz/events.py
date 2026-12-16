@@ -76,6 +76,8 @@ class Op:
 
     ``time`` is the controller's logical clock, never wall-clock time. ``write_id`` is
     unique per write so every read can be traced back to the write that produced it.
+    ``session`` and ``tenant`` are the optional tags set by :func:`tanglefuzz.session`
+    and :func:`tanglefuzz.tenant` while the op was recorded.
     """
 
     index: int
@@ -87,6 +89,8 @@ class Op:
     value: Any = None
     write_id: str | None = None
     txn: str | None = None
+    session: str | None = None
+    tenant: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -104,6 +108,10 @@ class Op:
             out["write_id"] = self.write_id
         if self.txn is not None:
             out["txn"] = self.txn
+        if self.session is not None:
+            out["session"] = self.session
+        if self.tenant is not None:
+            out["tenant"] = self.tenant
         return out
 
 
@@ -132,9 +140,11 @@ class History:
         value: Any = None,
         write_id: str | None = None,
         txn: str | None = None,
+        session: str | None = None,
+        tenant: str | None = None,
     ) -> Op:
         index = len(self._ops)
-        op = Op(index, index, process, type, f, key, value, write_id, txn)
+        op = Op(index, index, process, type, f, key, value, write_id, txn, session, tenant)
         self._ops.append(op)
         return op
 

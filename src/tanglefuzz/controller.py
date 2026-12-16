@@ -23,6 +23,8 @@ from tanglefuzz.strategies import Strategy
 
 _current: ContextVar[ControllerBase | None] = ContextVar("tanglefuzz_controller", default=None)
 _txn: ContextVar[str | None] = ContextVar("tanglefuzz_txn", default=None)
+_session: ContextVar[str | None] = ContextVar("tanglefuzz_session", default=None)
+_tenant: ContextVar[str | None] = ContextVar("tanglefuzz_tenant", default=None)
 
 _EPOCH = 1_800_000_000.0  # fixed wall-clock origin for virtual time.time()
 
@@ -246,6 +248,7 @@ class ControllerBase:
             value=value,
             write_id=write_id,  # type: ignore[arg-type]
             txn=txn or self.txn(),
+            **_tags(),
         )
 
     def write(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
@@ -261,6 +264,7 @@ class ControllerBase:
             value=value,
             write_id=write_id,
             txn=txn or self.txn(),
+            **_tags(),
         )
         return write_id
 
@@ -272,6 +276,7 @@ class ControllerBase:
             key=call_id,
             value={"name": name, **info},
             txn=self.txn(),
+            **_tags(),
         )
 
     def tool_commit(self, call_id: str, name: str, ok: bool | None = True, **info: Any) -> None:
@@ -284,6 +289,7 @@ class ControllerBase:
             key=call_id,
             value={"name": name, **info},
             txn=self.txn(),
+            **_tags(),
         )
 
     def snapshot_taken(self) -> None:
@@ -298,6 +304,60 @@ class ControllerBase:
     def abort(self, txn: str | None = None) -> None:
         """Mark a transaction as aborted: its writes must not be read (G1a)."""
         self.history.record(self.task_name(), OpType.FAIL, "txn", txn=txn or self.txn())
+
+    # protocol oracles (checkers.PROTOCOL_CHECKS) --------------------------------
+    def _protocol(self, type: OpType, f: str, key: str, **value: Any) -> None:
+        self.history.record(
+            self.task_name(), type, f, key=key, value=value, txn=self.txn(), **_tags()
+        )
+
+    def approval_requested(self, approval_id: str, call_id: str) -> None:
+        """An approval prompt ``approval_id`` was shown to a human for tool call
+        ``call_id``. From now on ``call_id`` may only run after an approve decision."""
+        self._protocol(OpType.INVOKE, "approval", approval_id, call=call_id)
+
+    def approval_resolved(self, approval_id: str, call_id: str, decision: str | bool) -> None:
+        """The runtime applied the human's decision on ``approval_id`` to ``call_id``.
+        ``decision`` is ``"approve"``/``True`` or ``"reject"``/``False``."""
+        if isinstance(decision, bool):
+            decision = "approve" if decision else "reject"
+        if decision not in ("approve", "reject"):
+            raise ValueError(f"decision must be 'approve' or 'reject', got {decision!r}")
+        self._protocol(OpType.OK, "approval", approval_id, call=call_id, decision=decision)
+
+    def budget_open(self, budget: str, initial: float) -> None:
+        """Declare a shared numeric budget and its initial value."""
+        self._protocol(OpType.INVOKE, "budget", budget, initial=initial)
+
+    def debit(self, budget: str, amount: float) -> None:
+        """Record that ``amount`` of ``budget`` was really consumed (negative: refund)."""
+        self._protocol(OpType.OK, "budget", budget, debit=amount)
+
+    def budget_balance(self, budget: str, value: float) -> None:
+        """Record the balance the application stores for ``budget`` right now. The last
+        such observation is the budget's final value."""
+        self._protocol(OpType.INFO, "budget", budget, balance=value)
+
+    def request_sent(self, request_id: str) -> None:
+        """A JSON-RPC style request with this id was sent."""
+        self._protocol(OpType.INVOKE, "rpc", request_id, event="request")
+
+    def response_received(self, request_id: str) -> None:
+        """A response for ``request_id`` was delivered to the caller."""
+        self._protocol(OpType.OK, "rpc", request_id, event="response")
+
+    def cancel_sent(self, request_id: str) -> None:
+        """The caller asked to cancel ``request_id``."""
+        self._protocol(OpType.INFO, "rpc", request_id, event="cancel")
+
+    def cancel_acked(self, request_id: str) -> None:
+        """The cancellation of ``request_id`` was acknowledged: it is final, no response
+        for it may be delivered afterwards."""
+        self._protocol(OpType.INFO, "rpc", request_id, event="cancel-ack")
+
+    def request_cancelled(self, request_id: str) -> None:
+        """The handler of ``request_id`` was actually aborted (the effect of a cancel)."""
+        self._protocol(OpType.FAIL, "rpc", request_id, event="cancelled")
 
 
 class Controller(ControllerBase):
@@ -397,6 +457,32 @@ def transaction(label: str) -> Iterator[None]:
         yield
     finally:
         _txn.reset(token)
+
+
+@contextlib.contextmanager
+def session(name: str) -> Iterator[None]:
+    """Tag the ops recorded inside the block with session ``name``: the session
+    guarantees (read-your-writes, monotonic reads) are checked per session."""
+    token = _session.set(name)
+    try:
+        yield
+    finally:
+        _session.reset(token)
+
+
+@contextlib.contextmanager
+def tenant(name: str) -> Iterator[None]:
+    """Tag the ops recorded inside the block with tenant ``name``: data written under
+    one tenant must never be read under another."""
+    token = _tenant.set(name)
+    try:
+        yield
+    finally:
+        _tenant.reset(token)
+
+
+def _tags() -> dict[str, str | None]:
+    return {"session": _session.get(), "tenant": _tenant.get()}
 
 
 RuntimePatch = Callable[[random.Random, Clock], contextlib.AbstractContextManager[Any]]

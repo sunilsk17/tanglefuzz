@@ -29,11 +29,13 @@ from tanglefuzz.controller import (
     TangleLoop,
     bind,
     deterministic_runtime,
+    session,
+    tenant,
     transaction,
     unbind,
 )
 from tanglefuzz.events import Event, History
-from tanglefuzz.objects import SharedState
+from tanglefuzz.objects import Budget, SharedState
 from tanglefuzz.strategies import Replay, Strategy, make_strategy
 from tanglefuzz.threads import ThreadController, controlled_threading
 
@@ -66,7 +68,13 @@ class Env:
         if not condition:
             self.violations.append(Violation("invariant", message))
 
+    def budget(self, name: str, initial: float) -> Budget:
+        """Declare a shared numeric budget checked by ``checkers.budget_invariant``."""
+        return Budget(name, initial)
+
     transaction = staticmethod(transaction)
+    session = staticmethod(session)
+    tenant = staticmethod(tenant)
 
 
 @dataclass

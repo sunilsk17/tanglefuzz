@@ -17,11 +17,13 @@ from tanglefuzz.controller import (
     gate,
     gate_sync,
     only_gates,
+    session,
+    tenant,
     transaction,
 )
 from tanglefuzz.events import Event, GateKind, History, Op, OpType
 from tanglefuzz.explore import Env, Report, ScheduleResult, explore, replay, run_schedule
-from tanglefuzz.objects import SharedState
+from tanglefuzz.objects import Budget, SharedState
 from tanglefuzz.strategies import (
     PCT,
     POS,
@@ -37,6 +39,7 @@ __all__ = [
     "PCT",
     "POS",
     "BlockedOutsideControl",
+    "Budget",
     "Controller",
     "ControllerBase",
     "Deadlock",
@@ -68,5 +71,7 @@ __all__ = [
     "only_gates",
     "replay",
     "run_schedule",
+    "session",
+    "tenant",
     "transaction",
 ]

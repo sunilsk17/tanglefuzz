@@ -591,3 +591,208 @@ async def duplicate_memory(env: tf.Env) -> None:
 
 async def duplicate_memory_twin(env: tf.Env) -> None:
     await _remember(env, locked=True)
+
+
+# 16. approval race: a decision applied to the wrong suspended call ---------------------
+
+
+async def _approval_race(env: tf.Env, *, keyed: bool) -> None:
+    ctl = env.controller
+    pending: dict[str, str] = {}  # where the runtime remembers the suspended call
+    shown = {aid: asyncio.Event() for aid in ("a1", "a2")}
+    released = {call: asyncio.Event() for call in ("c1", "c2")}
+    verdict: dict[str, str] = {}
+
+    async def tool_call(aid: str, call: str, name: str) -> None:
+        ctl.approval_requested(aid, call)
+        await tf.gate(GateKind.ROUTE, f"suspend:{call}")
+        pending[aid if keyed else "current"] = call
+        shown[aid].set()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(released[call].wait(), timeout=60)
+        if verdict.get(call) == "approve":
+            ctl.tool_start(call, name)
+            await tf.gate(GateKind.TOOL_START, f"tool:{name}", call_id=call)
+            ctl.tool_commit(call, name)
+
+    async def human(aid: str, decision: str) -> None:
+        await shown[aid].wait()
+        await _think()  # the reviewer reads the prompt
+        call = pending[aid if keyed else "current"]
+        ctl.approval_resolved(aid, call, decision)
+        verdict[call] = decision
+        released[call].set()
+
+    await asyncio.gather(
+        tool_call("a1", "c1", "read_inbox"),
+        tool_call("a2", "c2", "delete_inbox"),
+        human("a1", "approve"),
+        human("a2", "reject"),
+    )
+
+
+async def approval_race(env: tf.Env) -> None:
+    """Two parallel tool calls suspend for approval; the runtime keeps one "current
+    suspended call" slot, so a decision can resume the call it was not shown for
+    (Mastra #30443, Cloudflare Agents #2845 shapes)."""
+    await _approval_race(env, keyed=False)
+
+
+async def approval_race_twin(env: tf.Env) -> None:
+    """Same, with suspended calls keyed by approval id."""
+    await _approval_race(env, keyed=True)
+
+
+# 17. budget overdraw by fan-out ----------------------------------------------------------
+
+
+async def _budget_fan_out(env: tf.Env, *, reserve: bool) -> None:
+    state = env.state("budget", {"usd": 100})
+    budget = env.budget("usd", 100)
+    lock = asyncio.Lock()
+
+    async def worker(name: str, cost: int) -> None:
+        async with lock if reserve else contextlib.nullcontext():
+            left = await state.get("usd")
+            if left < cost:
+                return
+            await _think()  # the sub-agent does its (paid) work
+            budget.debit(cost)
+            await state.set("usd", left - cost)
+
+    await asyncio.gather(*(worker(f"sub-{i}", 40) for i in range(3)))
+    budget.balance(state.snapshot()["usd"])
+
+
+async def budget_fan_out(env: tf.Env) -> None:
+    """An orchestrator fans out three sub-agents that each check the shared budget,
+    work, then debit it: together they spend more than the budget."""
+    await _budget_fan_out(env, reserve=False)
+
+
+async def budget_fan_out_twin(env: tf.Env) -> None:
+    """Same, with check, spend and debit under one lock."""
+    await _budget_fan_out(env, reserve=True)
+
+
+# 18. cross-tenant response leak through a shared transport ----------------------------------
+
+
+async def _shared_transport(env: tf.Env, *, per_client_ids: bool) -> None:
+    replies = env.state("transport")
+
+    async def client(name: str) -> None:
+        with tf.tenant(name):
+            slot = f"{name}:1" if per_client_ids else "1"  # both clients start at id 1
+            await _think()  # the server handles the request
+            await replies.set(slot, f"{name} account data")
+            await _think()
+            await replies.get(slot)
+
+    await asyncio.gather(client("acme"), client("globex"))
+
+
+async def shared_transport_leak(env: tf.Env) -> None:
+    """One server transport serves two clients and routes responses by JSON-RPC id
+    alone; colliding ids deliver one client's response to the other (MCP
+    CVE-2026-25536, Semantic Kernel #13639 shapes)."""
+    await _shared_transport(env, per_client_ids=False)
+
+
+async def shared_transport_leak_twin(env: tf.Env) -> None:
+    """Same, with responses routed by (client, id)."""
+    await _shared_transport(env, per_client_ids=True)
+
+
+# 19. stale cache refresh breaks read-your-writes ------------------------------------------
+
+
+async def _memory_cache(env: tf.Env, *, versioned: bool) -> None:
+    ctl = env.controller
+    key = "memory.profile"
+    primary: list[tuple[int, str, str | None]] = [(0, "empty", None)]  # (seq, value, wid)
+    cache: list[tuple[int, str, str | None]] = [primary[0]]
+
+    async def write(value: str) -> None:
+        await tf.gate(GateKind.STATE_WRITE, key)
+        wid = ctl.write(key, value)
+        primary[0] = (primary[0][0] + 1, value, wid)
+        cache[0] = primary[0]  # write-through
+
+    async def read() -> None:
+        await tf.gate(GateKind.STATE_READ, key)
+        _, value, wid = cache[0]
+        ctl.read(key, value, version=wid)
+
+    async def refresher() -> None:
+        await tf.gate(GateKind.STATE_READ, key)
+        snapshot = primary[0]
+        await _think()  # the refresh round-trips to the backing store
+        if not versioned or snapshot[0] > cache[0][0]:
+            cache[0] = snapshot
+
+    async def agent() -> None:
+        with tf.session("user-1"):
+            await write("prefers email")
+            await _think()
+            await read()
+            await _think()
+            await read()
+
+    await asyncio.gather(agent(), refresher())
+
+
+async def memory_cache_regression(env: tf.Env) -> None:
+    """A memory store with a write-through cache and a background refresher: a refresh
+    that read the store before the agent's write installs its older snapshot after it,
+    so the agent stops seeing its own write."""
+    await _memory_cache(env, versioned=False)
+
+
+async def memory_cache_regression_twin(env: tf.Env) -> None:
+    """Same, but the refresher installs a snapshot only if it is newer."""
+    await _memory_cache(env, versioned=True)
+
+
+# 20. cancel racing completion ------------------------------------------------------------
+
+
+async def _cancel_race(env: tf.Env, *, final: bool) -> None:
+    ctl = env.controller
+    status = {"cancelled": False, "responded": False}
+
+    async def handler(rid: str) -> None:
+        await _think()  # the tool runs
+        cancelled = status["cancelled"]
+        if not final:
+            await tf.gate(GateKind.ROUTE, f"rpc:send:{rid}")  # serialize the result
+            if cancelled:
+                return
+        elif status["cancelled"]:
+            return
+        status["responded"] = True
+        ctl.response_received(rid)
+
+    async def stop_button(rid: str) -> None:
+        await _think()  # the user hits stop
+        ctl.cancel_sent(rid)
+        await tf.gate(GateKind.ROUTE, f"rpc:cancel:{rid}")
+        if final and status["responded"]:
+            return  # too late: the response is out, nothing to acknowledge
+        status["cancelled"] = True
+        ctl.cancel_acked(rid)
+
+    ctl.request_sent("req-1")
+    await asyncio.gather(handler("req-1"), stop_button("req-1"))
+
+
+async def cancel_race(env: tf.Env) -> None:
+    """A JSON-RPC handler checks for cancellation, then sends its result after an await;
+    a cancel acknowledged in between is not final."""
+    await _cancel_race(env, final=False)
+
+
+async def cancel_race_twin(env: tf.Env) -> None:
+    """Same, with the check and the send (and the check and the acknowledgement)
+    atomic, so exactly one of them wins."""
+    await _cancel_race(env, final=True)

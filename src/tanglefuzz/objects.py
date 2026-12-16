@@ -51,3 +51,28 @@ class SharedState:
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._data)
+
+
+class Budget:
+    """Records a shared numeric budget for :func:`tanglefuzz.checkers.budget_invariant`.
+
+    It holds no balance itself: the application keeps its balance wherever it likes and
+    reports what it really spent (:meth:`debit`) and what it stores (:meth:`balance`).
+    """
+
+    def __init__(self, name: str, initial: float) -> None:
+        self.name = name
+        self.initial = initial
+        controller = current()
+        if controller is not None:
+            controller.budget_open(name, initial)
+
+    def debit(self, amount: float) -> None:
+        controller = current()
+        if controller is not None:
+            controller.debit(self.name, amount)
+
+    def balance(self, value: float) -> None:
+        controller = current()
+        if controller is not None:
+            controller.budget_balance(self.name, value)
