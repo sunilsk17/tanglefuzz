@@ -1,0 +1,325 @@
+"""The controller: runs one schedule of a program with every gated step under control.
+
+A controlled task that reaches a gate parks on a future. The driver waits until the
+event loop has nothing runnable left (quiescence), asks the strategy which parked event
+goes next, and releases exactly that one. Time is virtual: timers fire only when nothing
+else can run, and the clock jumps straight to them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import random
+import time
+import uuid
+import weakref
+from collections.abc import Callable, Coroutine, Iterator
+from contextvars import ContextVar
+from typing import Any
+
+from tanglefuzz.events import Event, GateKind, History, OpType
+from tanglefuzz.strategies import Strategy
+
+_current: ContextVar[Controller | None] = ContextVar("tanglefuzz_controller", default=None)
+_txn: ContextVar[str | None] = ContextVar("tanglefuzz_txn", default=None)
+
+_EPOCH = 1_800_000_000.0  # fixed wall-clock origin for virtual time.time()
+
+
+class ControlError(Exception):
+    """Base class for problems detected while driving a schedule."""
+
+
+class Deadlock(ControlError):
+    """The main task is not done, but nothing can run, no gate is parked and no timer
+    is pending."""
+
+
+class StepLimitExceeded(ControlError):
+    """The schedule took more scheduling decisions than allowed, or a task spun without
+    ever parking (a livelock)."""
+
+
+class ScheduleDiverged(ControlError):
+    """Replay asked for an event that does not exist in this run: the program is not
+    deterministic under the controlled schedule."""
+
+
+def current() -> Controller | None:
+    """The controller of the schedule being run, or None outside tanglefuzz."""
+    return _current.get()
+
+
+async def gate(kind: GateKind, key: str | None = None, **detail: Any) -> None:
+    """Park the calling task until the controller releases it. A no-op outside a run,
+    so instrumented code also works normally."""
+    controller = _current.get()
+    if controller is not None:
+        await controller.gate(kind, key, **detail)
+
+
+class TangleLoop(asyncio.SelectorEventLoop):
+    """An event loop with virtual time, deterministic task names and an executor that
+    runs submitted callables on the loop thread, one at a time, behind a gate."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._vnow = 0.0
+        self._names: weakref.WeakKeyDictionary[asyncio.Task[Any], str] = weakref.WeakKeyDictionary()
+        self._children: dict[str, int] = {}
+        self.set_task_factory(self._make_task)  # type: ignore[arg-type]
+
+    # virtual time ------------------------------------------------------------
+    def time(self) -> float:
+        return self._vnow
+
+    def advance_to(self, when: float) -> None:
+        self._vnow = max(self._vnow, when)
+
+    def next_timer(self) -> float | None:
+        live = [h.when() for h in self._scheduled if not h.cancelled()]  # type: ignore[attr-defined]
+        return min(live) if live else None
+
+    def has_ready(self) -> bool:
+        return bool(self._ready)  # type: ignore[attr-defined]
+
+    # task naming -------------------------------------------------------------
+    def _make_task(
+        self, loop: asyncio.AbstractEventLoop, coro: Coroutine[Any, Any, Any], **kwargs: Any
+    ) -> asyncio.Task[Any]:
+        parent = asyncio.current_task(self)
+        parent_name = self._names.get(parent, "root") if parent is not None else "root"
+        n = self._children.get(parent_name, 0) + 1
+        self._children[parent_name] = n
+        if parent_name == "root":
+            name = "driver" if n == 1 else f"root.{n}"
+        elif parent_name == "driver":
+            name = "main" if n == 1 else f"driver.{n}"
+        else:
+            name = f"{parent_name}.{n}"
+        task: asyncio.Task[Any] = asyncio.Task(coro, loop=loop, **kwargs)
+        self._names[task] = name
+        return task
+
+    def task_name(self, task: asyncio.Task[Any] | None = None) -> str:
+        if task is None:
+            task = asyncio.current_task(self)
+        if task is None:
+            return "root"
+        return self._names.get(task, task.get_name())
+
+    def all_named(self) -> dict[str, asyncio.Task[Any]]:
+        return {name: task for task, name in self._names.items()}
+
+    # executor ----------------------------------------------------------------
+    def run_in_executor(  # type: ignore[override]
+        self, executor: Any, func: Callable[..., Any], *args: Any
+    ) -> Any:
+        """Run ``func`` on the loop thread behind a ``thread.run`` gate instead of on a
+        real thread. ``asyncio.to_thread`` goes through here."""
+
+        async def run_sync() -> Any:
+            await gate(GateKind.THREAD, None, func=getattr(func, "__qualname__", repr(func)))
+            return func(*args)
+
+        return self.create_task(run_sync())
+
+
+class Controller:
+    """Owns the scheduling decisions and the history of one schedule."""
+
+    def __init__(
+        self,
+        strategy: Strategy,
+        loop: TangleLoop,
+        *,
+        max_steps: int = 10_000,
+        max_spins: int = 100_000,
+    ) -> None:
+        self.strategy = strategy
+        self.loop = loop
+        self.max_steps = max_steps
+        self.max_spins = max_spins
+        self.history = History()
+        self.trace: list[Event] = []
+        self._pending: dict[int, tuple[Event, asyncio.Future[None]]] = {}
+        self._next_event = 0
+        self._next_write = 0
+        self._versions: dict[str, str | None] = {}
+
+    # gates -------------------------------------------------------------------
+    async def gate(self, kind: GateKind, key: str | None = None, **detail: Any) -> None:
+        event = Event(self._next_event, self.loop.task_name(), kind, key, detail)
+        self._next_event += 1
+        future: asyncio.Future[None] = self.loop.create_future()
+        self._pending[event.id] = (event, future)
+        await future
+
+    @property
+    def pending(self) -> list[Event]:
+        return [event for event, _ in self._pending.values()]
+
+    async def _settle(self) -> None:
+        spins = 0
+        while self.loop.has_ready():
+            spins += 1
+            if spins > self.max_spins:
+                raise StepLimitExceeded("a task keeps running without reaching a gate")
+            await asyncio.sleep(0)
+
+    async def drive(self, main: Coroutine[Any, Any, Any]) -> Any:
+        main_task = self.loop.create_task(main)
+        try:
+            while True:
+                await self._settle()
+                if self._pending:
+                    if len(self.trace) >= self.max_steps:
+                        raise StepLimitExceeded(f"more than {self.max_steps} scheduling steps")
+                    chosen = self.strategy.choose(self.pending)
+                    event, future = self._pending.pop(chosen.id)
+                    self.trace.append(event)
+                    future.set_result(None)
+                    continue
+                when = self.loop.next_timer()
+                if when is not None:
+                    self.loop.advance_to(when)
+                    await asyncio.sleep(0)
+                    continue
+                break
+            if not main_task.done():
+                blocked = sorted(
+                    name
+                    for name, task in self.loop.all_named().items()
+                    if not task.done() and name != "driver"
+                )
+                raise Deadlock("no task can make progress; blocked: " + ", ".join(blocked))
+            return main_task.result()
+        finally:
+            await self._cancel_leftovers()
+
+    async def _cancel_leftovers(self) -> None:
+        me = asyncio.current_task(self.loop)
+        leftovers = [t for t in asyncio.all_tasks(self.loop) if t is not me and not t.done()]
+        for task in leftovers:
+            task.cancel()
+        for _ in range(100):
+            if all(t.done() for t in leftovers):
+                break
+            await asyncio.sleep(0)
+
+    # recording -------------------------------------------------------------
+    def task_name(self) -> str:
+        return self.loop.task_name()
+
+    def txn(self) -> str:
+        return _txn.get() or self.task_name()
+
+    def version(self, key: str) -> str | None:
+        """The write id of the latest recorded write to ``key`` (None: initial value)."""
+        return self._versions.get(key)
+
+    def read(self, key: str, value: Any = None, *, version: str | object | None = ...) -> None:
+        """Record a read. ``version`` defaults to the latest write of ``key``; pass an
+        explicit write id when the reader saw an older snapshot."""
+        write_id = self._versions.get(key) if version is ... else version
+        self.history.record(
+            self.task_name(),
+            OpType.OK,
+            "read",
+            key=key,
+            value=value,
+            write_id=write_id,  # type: ignore[arg-type]
+            txn=self.txn(),
+        )
+
+    def write(self, key: str, value: Any = None) -> str:
+        """Record a write and return its unique write id."""
+        self._next_write += 1
+        write_id = f"w{self._next_write}"
+        self._versions[key] = write_id
+        self.history.record(
+            self.task_name(),
+            OpType.OK,
+            "write",
+            key=key,
+            value=value,
+            write_id=write_id,
+            txn=self.txn(),
+        )
+        return write_id
+
+    def tool_start(self, call_id: str, name: str, **info: Any) -> None:
+        self.history.record(
+            self.task_name(),
+            OpType.INVOKE,
+            "tool",
+            key=call_id,
+            value={"name": name, **info},
+            txn=self.txn(),
+        )
+
+    def tool_commit(self, call_id: str, name: str, ok: bool = True, **info: Any) -> None:
+        self.history.record(
+            self.task_name(),
+            OpType.OK if ok else OpType.FAIL,
+            "tool",
+            key=call_id,
+            value={"name": name, **info},
+            txn=self.txn(),
+        )
+
+    def persisted(self, call_id: str, **info: Any) -> None:
+        """Record that a tool call (and its result) is present in persisted history."""
+        self.history.record(self.task_name(), OpType.OK, "persist", key=call_id, value=info or None)
+
+    def abort(self, txn: str | None = None) -> None:
+        """Mark a transaction as aborted: its writes must not be read (G1a)."""
+        self.history.record(self.task_name(), OpType.FAIL, "txn", txn=txn or self.txn())
+
+
+@contextlib.contextmanager
+def transaction(label: str) -> Iterator[None]:
+    """Group the recorded reads and writes inside the block into one transaction."""
+    token = _txn.set(label)
+    try:
+        yield
+    finally:
+        _txn.reset(token)
+
+
+@contextlib.contextmanager
+def deterministic_runtime(seed: int, loop: TangleLoop) -> Iterator[random.Random]:
+    """Seed ``random``, make ``uuid.uuid4`` seeded and make ``time.time`` virtual for
+    the duration of one schedule. Best effort: code that imported these names directly
+    is not covered, which the double-replay check reports."""
+    rng = random.Random(seed)
+    state = random.getstate()
+    random.seed(seed)
+    real_uuid4, real_time, real_time_ns = uuid.uuid4, time.time, time.time_ns
+
+    def fake_uuid4() -> uuid.UUID:
+        return uuid.UUID(int=rng.getrandbits(128), version=4)
+
+    def fake_time() -> float:
+        return _EPOCH + loop.time()
+
+    def fake_time_ns() -> int:
+        return int((_EPOCH + loop.time()) * 1e9)
+
+    uuid.uuid4 = fake_uuid4
+    time.time = fake_time
+    time.time_ns = fake_time_ns
+    try:
+        yield rng
+    finally:
+        uuid.uuid4, time.time, time.time_ns = real_uuid4, real_time, real_time_ns
+        random.setstate(state)
+
+
+def bind(controller: Controller) -> Any:
+    return _current.set(controller)
+
+
+def unbind(token: Any) -> None:
+    _current.reset(token)

@@ -141,6 +141,30 @@ class POS(Strategy):
         return chosen
 
 
+class Replay(Strategy):
+    """Re-run a recorded schedule: release events by id in the recorded order.
+
+    Raises :class:`LookupError` if a recorded event is not enabled, which means the
+    program did not behave the same way under the same schedule.
+    """
+
+    name = "replay"
+
+    def __init__(self, choices: Sequence[int]) -> None:
+        super().__init__()
+        self.choices = list(choices)
+
+    def _choose(self, enabled: list[Event]) -> Event:
+        if self.step >= len(self.choices):
+            raise LookupError(f"schedule has only {len(self.choices)} recorded steps")
+        wanted = self.choices[self.step]
+        for event in enabled:
+            if event.id == wanted:
+                return event
+        ids = [e.id for e in enabled]
+        raise LookupError(f"step {self.step}: event {wanted} is not enabled (enabled: {ids})")
+
+
 _STRATEGIES: dict[str, type[Strategy]] = {cls.name: cls for cls in (Fifo, RandomWalk, PCT, POS)}
 
 

@@ -24,6 +24,7 @@ class GateKind(StrEnum):
     STATE_WRITE = "state.write"
     PERSIST_WRITE = "persist.write"
     ROUTE = "route"
+    THREAD = "thread.run"
     CRASH = "crash"
 
     @property
@@ -84,6 +85,7 @@ class Op:
     key: str | None = None
     value: Any = None
     write_id: str | None = None
+    txn: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -99,6 +101,8 @@ class Op:
             out["value"] = self.value
         if self.write_id is not None:
             out["write_id"] = self.write_id
+        if self.txn is not None:
+            out["txn"] = self.txn
         return out
 
 
@@ -126,9 +130,10 @@ class History:
         key: str | None = None,
         value: Any = None,
         write_id: str | None = None,
+        txn: str | None = None,
     ) -> Op:
         index = len(self._ops)
-        op = Op(index, index, process, type, f, key, value, write_id)
+        op = Op(index, index, process, type, f, key, value, write_id, txn)
         self._ops.append(op)
         return op
 

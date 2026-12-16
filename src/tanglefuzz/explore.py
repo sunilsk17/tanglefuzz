@@ -1,0 +1,279 @@
+"""Exploration: run a program under many schedules, check each history, replay failures.
+
+A *program* is ``async def program(env: Env) -> None``. It builds whatever it tests
+(agents, graphs, tools) inside the call, so every schedule starts from fresh state.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import random
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from tanglefuzz._version import __version__
+from tanglefuzz.checkers import DEFAULT_CHECKS, Checker, Violation, run_checks
+from tanglefuzz.controller import (
+    ControlError,
+    Controller,
+    TangleLoop,
+    bind,
+    deterministic_runtime,
+    transaction,
+    unbind,
+)
+from tanglefuzz.events import Event, History
+from tanglefuzz.objects import SharedState
+from tanglefuzz.strategies import Replay, Strategy, make_strategy
+
+Program = Callable[["Env"], Awaitable[Any]]
+
+
+class Env:
+    """What a program gets: the controller's recording API, a seeded RNG, shared-state
+    factories, and a place to register checks and invariants."""
+
+    def __init__(self, controller: Controller, rng: random.Random) -> None:
+        self.controller = controller
+        self.rng = rng
+        self.checks: list[Checker] = []
+        self.violations: list[Violation] = []
+
+    @property
+    def history(self) -> History:
+        return self.controller.history
+
+    def state(self, name: str = "state", initial: dict[str, Any] | None = None) -> SharedState:
+        return SharedState(name, initial)
+
+    def check(self, *checks: Checker) -> None:
+        """Run these checkers on this schedule's history, in addition to the defaults."""
+        self.checks.extend(checks)
+
+    def invariant(self, condition: bool, message: str) -> None:
+        """Record a user-level property violation if ``condition`` is false."""
+        if not condition:
+            self.violations.append(Violation("invariant", message))
+
+    transaction = staticmethod(transaction)
+
+
+@dataclass
+class ScheduleResult:
+    """The outcome of one schedule."""
+
+    strategy: str
+    seed: int
+    choices: list[int]
+    trace: list[Event]
+    history: History
+    violations: list[Violation]
+    error: str | None = None
+    options: dict[str, Any] = field(default_factory=dict)
+    target: str | None = None
+    deterministic: bool | None = None
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.violations)
+
+    def signature(self) -> list[tuple[Any, ...]]:
+        """What must match between a run and its replay."""
+        events = [(e.id, e.task, e.kind.value, e.key) for e in self.trace]
+        ops = [(o.process, o.type.value, o.f, o.key, o.write_id, o.txn) for o in self.history]
+        return [*events, *ops]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "tanglefuzz": __version__,
+            "target": self.target,
+            "strategy": self.strategy,
+            "options": self.options,
+            "seed": self.seed,
+            "choices": self.choices,
+            "violations": [v.to_dict() for v in self.violations],
+            "error": self.error,
+            "deterministic": self.deterministic,
+            "trace": [
+                {"id": e.id, "task": e.task, "kind": e.kind.value, "key": e.key} for e in self.trace
+            ],
+        }
+
+    def save(self, path: str | Path) -> Path:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(self.to_dict(), indent=2) + "\n")
+        return path
+
+    def describe(self) -> str:
+        lines = [f"schedule seed={self.seed} strategy={self.strategy}"]
+        for v in self.violations:
+            lines.append(f"  {v}")
+        lines.append("  trace:")
+        for e in self.trace:
+            key = f" {e.key}" if e.key else ""
+            lines.append(f"    #{e.id:<4} {e.task:<16} {e.kind.value}{key}")
+        return "\n".join(lines)
+
+
+@dataclass
+class Report:
+    """The outcome of an exploration."""
+
+    strategy: str
+    schedules_run: int
+    failures: list[ScheduleResult]
+    first_failure: int | None = None
+    distinct_traces: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return not self.failures
+
+    def summary(self) -> str:
+        if self.ok:
+            return (
+                f"{self.strategy}: no violations in {self.schedules_run} schedules "
+                f"({self.distinct_traces} distinct)"
+            )
+        kinds = sorted({v.kind for f in self.failures for v in f.violations})
+        return (
+            f"{self.strategy}: {len(self.failures)} failing schedule(s) in "
+            f"{self.schedules_run}; first at #{self.first_failure}; kinds: {', '.join(kinds)}"
+        )
+
+
+def target_name(program: Program) -> str | None:
+    module = getattr(program, "__module__", None)
+    qualname = getattr(program, "__qualname__", None)
+    if module and qualname and "<" not in qualname:
+        return f"{module}:{qualname}"
+    return None
+
+
+def run_schedule(
+    program: Program,
+    strategy: Strategy,
+    *,
+    seed: int,
+    checks: Iterable[Checker] = DEFAULT_CHECKS,
+    max_steps: int = 10_000,
+) -> ScheduleResult:
+    """Run ``program`` once under ``strategy`` reset with ``seed``."""
+    strategy.reset(seed)
+    loop = TangleLoop()
+    controller = Controller(strategy, loop, max_steps=max_steps)
+    error: str | None = None
+    violations: list[Violation] = []
+    env: Env | None = None
+    token = bind(controller)
+    try:
+        with deterministic_runtime(seed, loop) as rng:
+            env = Env(controller, rng)
+            try:
+                loop.run_until_complete(controller.drive(program(env)))  # type: ignore[arg-type]
+            except ControlError as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                violations.append(Violation(type(exc).__name__.lower(), str(exc)))
+            except LookupError as exc:  # Replay divergence
+                error = f"ScheduleDiverged: {exc}"
+                violations.append(Violation("schedule-diverged", str(exc)))
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                violations.append(Violation("crash", error))
+    finally:
+        unbind(token)
+        loop.close()
+    if env is not None:
+        violations.extend(env.violations)
+        violations.extend(run_checks(controller.history, [*checks, *env.checks]))
+    return ScheduleResult(
+        strategy=strategy.name,
+        seed=seed,
+        choices=[e.id for e in controller.trace],
+        trace=controller.trace,
+        history=controller.history,
+        violations=violations,
+        error=error,
+        target=target_name(program),
+    )
+
+
+def replay(
+    program: Program,
+    choices: Sequence[int],
+    *,
+    seed: int = 0,
+    checks: Iterable[Checker] = DEFAULT_CHECKS,
+    max_steps: int = 10_000,
+) -> ScheduleResult:
+    """Re-run a recorded schedule exactly."""
+    result = run_schedule(program, Replay(choices), seed=seed, checks=checks, max_steps=max_steps)
+    return result
+
+
+def explore(
+    program: Program,
+    *,
+    strategy: str | Strategy = "pos",
+    schedules: int = 100,
+    seed: int = 0,
+    checks: Iterable[Checker] = DEFAULT_CHECKS,
+    max_steps: int = 10_000,
+    stop_after: int | None = 1,
+    verify: bool = True,
+    **strategy_options: Any,
+) -> Report:
+    """Run ``program`` under ``schedules`` schedules (seeds ``seed .. seed+schedules-1``).
+
+    Stops after ``stop_after`` failing schedules (None: run them all). With ``verify``,
+    each failure is replayed once and marked deterministic only if the replay matches.
+    """
+    strat = (
+        strategy if isinstance(strategy, Strategy) else make_strategy(strategy, **strategy_options)
+    )
+    checks = tuple(checks)
+    failures: list[ScheduleResult] = []
+    first: int | None = None
+    traces: set[tuple[int, ...]] = set()
+    run = 0
+    for i in range(schedules):
+        result = run_schedule(program, strat, seed=seed + i, checks=checks, max_steps=max_steps)
+        result.options = dict(strategy_options)
+        run += 1
+        traces.add(tuple(result.choices))
+        if result.failed:
+            if verify:
+                again = replay(
+                    program, result.choices, seed=result.seed, checks=checks, max_steps=max_steps
+                )
+                result.deterministic = again.signature() == result.signature() and sorted(
+                    v.kind for v in again.violations
+                ) == sorted(v.kind for v in result.violations)
+            failures.append(result)
+            if first is None:
+                first = i
+            if stop_after is not None and len(failures) >= stop_after:
+                break
+    return Report(strat.name, run, failures, first, len(traces))
+
+
+def load_schedule(path: str | Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(Path(path).read_text())
+    return data
+
+
+def resolve_target(target: str) -> Program:
+    """Import ``module:function`` (dots allowed in the function part)."""
+    module_name, _, attr = target.partition(":")
+    if not attr:
+        raise ValueError(f"target must look like 'module:function', got {target!r}")
+    obj: Any = importlib.import_module(module_name)
+    for part in attr.split("."):
+        obj = getattr(obj, part)
+    if not callable(obj):
+        raise TypeError(f"{target} is not callable")
+    return obj  # type: ignore[no-any-return]
