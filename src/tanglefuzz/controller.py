@@ -192,6 +192,7 @@ class ControllerBase:
     def __init__(self, strategy: Strategy, *, max_steps: int = 10_000) -> None:
         self.strategy = strategy
         self.max_steps = max_steps
+        strategy.attach(self)
         self.history = History()
         self.trace: list[Event] = []
         self._next_event = 0

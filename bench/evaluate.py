@@ -41,6 +41,12 @@ STRATEGIES: dict[str, tuple[str, dict[str, Any]]] = {
     "pct-d3": ("pct", {"depth": 3}),
     "pos": ("pos", {}),
 }
+# Not run by default: systematic and coverage-guided search (docs/features/search.md).
+SEARCH: dict[str, tuple[str, dict[str, Any]]] = {
+    "dpor": ("dpor", {}),
+    "dfs": ("dfs", {}),
+    "cover": ("cover", {}),
+}
 # Not run by default: PCT with a fixed step bound instead of the observed one.
 ABLATIONS: dict[str, tuple[str, dict[str, Any]]] = {
     "pct-d2-k100": ("pct", {"depth": 2, "max_steps": 100}),
@@ -101,7 +107,7 @@ def evaluate_cell(
     entry: Entry, strategy: str, *, seeds: int, schedules: int, twins: bool = True
 ) -> Cell:
     known, _, level = strategy.partition("@")
-    name, options = {**STRATEGIES, **ABLATIONS}[known]
+    name, options = {**STRATEGIES, **ABLATIONS, **SEARCH}[known]
     kept = GATE_LEVELS[level] if level else None
     bug = load(entry.bug)
     twin = load(entry.twin) if twins and entry.twin else None

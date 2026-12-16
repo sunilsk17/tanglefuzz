@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import Any
 
-from tanglefuzz.events import Event
+from tanglefuzz.events import Event, History
 
 
 class Strategy(ABC):
@@ -46,6 +46,25 @@ class Strategy(ABC):
     def observe(self, steps: int) -> None:
         """Called after each schedule with its number of scheduling steps."""
         return None
+
+    def begin(self) -> None:
+        """Called by :func:`~tanglefuzz.explore` before its first schedule."""
+        return None
+
+    def attach(self, controller: Any) -> None:
+        """Called by the controller of each schedule when it is created, so a strategy
+        can look at the history recorded between its choices."""
+        return None
+
+    def feedback(self, trace: Sequence[Event], history: History) -> None:
+        """Called by :func:`~tanglefuzz.explore` after each schedule with its trace and
+        history (coverage-guided strategies learn from it)."""
+        return None
+
+    @property
+    def exhausted(self) -> bool:
+        """True once a systematic strategy has explored its whole search space."""
+        return False
 
 
 class Fifo(Strategy):
@@ -209,10 +228,15 @@ _STRATEGIES: dict[str, type[Strategy]] = {cls.name: cls for cls in (Fifo, Random
 
 
 def make_strategy(name: str, **options: Any) -> Strategy:
-    """Build a strategy by name: ``fifo``, ``random``, ``pct`` or ``pos``."""
+    """Build a strategy by name: ``fifo``, ``random``, ``pct``, ``pos``, or one of
+    :mod:`tanglefuzz.search`: ``dpor``, ``dfs``, ``cover``."""
+    from tanglefuzz.search import STRATEGIES as SEARCH
+
+    known: dict[str, Any] = {**_STRATEGIES, **SEARCH}
     try:
-        cls = _STRATEGIES[name]
+        cls = known[name]
     except KeyError:
-        known = ", ".join(sorted(_STRATEGIES))
-        raise ValueError(f"unknown strategy {name!r}; expected one of: {known}") from None
-    return cls(**options)
+        names = ", ".join(sorted(known))
+        raise ValueError(f"unknown strategy {name!r}; expected one of: {names}") from None
+    strategy: Strategy = cls(**options)
+    return strategy

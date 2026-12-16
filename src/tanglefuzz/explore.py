@@ -34,6 +34,7 @@ from tanglefuzz.controller import (
 )
 from tanglefuzz.events import Event, History
 from tanglefuzz.objects import SharedState
+from tanglefuzz.search import Coverage, schedule_coverage
 from tanglefuzz.strategies import Replay, Strategy, make_strategy
 from tanglefuzz.threads import ThreadController, controlled_threading
 
@@ -136,21 +137,25 @@ class Report:
     failures: list[ScheduleResult]
     first_failure: int | None = None
     distinct_traces: int = 0
+    exhausted: bool = False  # a systematic strategy explored its whole search space
+    coverage: Coverage = field(default_factory=Coverage)
 
     @property
     def ok(self) -> bool:
         return not self.failures
 
     def summary(self) -> str:
+        done = f"; exhausted after {self.schedules_run} schedules" if self.exhausted else ""
         if self.ok:
             return (
                 f"{self.strategy}: no violations in {self.schedules_run} schedules "
-                f"({self.distinct_traces} distinct)"
+                f"({self.distinct_traces} distinct){done}"
             )
         kinds = sorted({v.kind for f in self.failures for v in f.violations})
         return (
             f"{self.strategy}: {len(self.failures)} failing schedule(s) in "
             f"{self.schedules_run}; first at #{self.first_failure}; kinds: {', '.join(kinds)}"
+            f"{done}"
         )
 
 
@@ -285,7 +290,10 @@ def explore(
     failures: list[ScheduleResult] = []
     first: int | None = None
     traces: set[tuple[int, ...]] = set()
+    coverage = Coverage()
+    exhausted = False
     run = 0
+    strat.begin()
     for i in range(schedules):
         result = run_schedule(
             program,
@@ -298,6 +306,9 @@ def explore(
         result.options = dict(strategy_options)
         run += 1
         strat.observe(len(result.choices))
+        strat.feedback(result.trace, result.history)
+        coverage.merge(schedule_coverage(result.trace, result.history))
+        exhausted = strat.exhausted
         traces.add(tuple(result.choices))
         if result.failed:
             if verify:
@@ -317,7 +328,9 @@ def explore(
                 first = i
             if stop_after is not None and len(failures) >= stop_after:
                 break
-    return Report(strat.name, run, failures, first, len(traces))
+        if exhausted:
+            break
+    return Report(strat.name, run, failures, first, len(traces), exhausted, coverage)
 
 
 def load_schedule(path: str | Path) -> dict[str, Any]:
