@@ -40,5 +40,5 @@ OpenAI Agents SDK and Microsoft Agent Framework (FINDINGS L1, L9, O1, M1).
 |---|---|---|
 | Agent Framework | Superstep `State` reads see sibling writes, against the `State.set` docstring (FINDINGS M2) | Possible doc/behaviour mismatch; needs triage before filing. |
 | Google ADK | Scalar variant of #7661: parallel calls' state deltas are applied in call order, so serialized increments can be stored as 1 (FINDINGS A2, `repros/adk_state_merge.py`) | New; confirmed on stock ADK. Needs the owner's approval to report. |
-| mem0 | Concurrent `update()` of one memory on FAISS crashes with `Vector ... not found` (FINDINGS ME4, `repros/mem0_races.py`) | New; confirmed on stock mem0 2.2.1. Needs the owner's approval to report. |
+| mem0 | Concurrent `update()` of one memory on FAISS crashes with `ValueError` (`Vector ... not found` or `Memory with id ... not found`) (FINDINGS ME4, `repros/mem0_races.py`) | New; confirmed on stock mem0 2.2.1. Needs the owner's approval to report. |
 | OpenAI Agents SDK | Timeout of a non-streamed run drops a finished call from the session (O4); interleaved turns from two runs on one session (O5) | May be intended or unsupported use. |
