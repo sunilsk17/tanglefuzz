@@ -216,3 +216,77 @@ def partial_updates_threads(env: tf.Env) -> None:
     got = memory.get(memory_id) or {}
     text, tag = got.get("memory"), (got.get("metadata") or {}).get("tag")
     env.invariant(text == "changed" and tag == "kept", f"text={text!r} tag={tag!r}")
+
+
+# ---------------------------------------------------------------------------
+# mem0 #6243: entity-store read-modify-write (needs spaCy and en_core_web_sm)
+
+ALICE = tm.extract_new_facts(("coffee", "Alice likes coffee"), ("Acme", "Alice works at Acme"))
+ALICE_SAYS = ("Alice says: I like coffee", "Alice says: I work at Acme")
+
+
+def _entities(memory: Any) -> list[tuple[str, int]]:
+    """(entity text, number of linked memories) for every entity of user u1."""
+    with tf.transaction("check"):
+        listed = memory.entity_store.list(filters={"user_id": "u1"}, top_k=100)
+    rows = listed[0] if listed and isinstance(listed[0], list) else listed
+    return sorted(
+        (str(r.payload["data"]), len(r.payload.get("linked_memory_ids", []))) for r in rows
+    )
+
+
+async def _entity_adds(env: tf.Env, *, locked: bool) -> None:
+    memory = tm.make_memory(ALICE, entities=True)
+    lock = asyncio.Lock() if locked else None
+
+    async def add(text: str) -> None:
+        await tf.gate(tf.GateKind.LLM_DELIVER)  # the agent's turn reaching its memory step
+        async with lock if lock is not None else contextlib.nullcontext():
+            await memory.add(text, user_id="u1")
+
+    await asyncio.gather(*(add(text) for text in ALICE_SAYS))
+    alice = [e for e in _entities(memory) if e[0] == "Alice"]
+    env.invariant(alice == [("Alice", 2)], f"'Alice' entities (text, links): {alice}")
+
+
+async def entity_upsert_race(env: tf.Env) -> None:
+    """#6243 (``_upsert_entity`` / the batched entity phase of ``add``): two concurrent
+    adds whose memories both name Alice. Both look the entity up before either writes it,
+    so Alice is stored as two entities with one link each instead of one entity linked to
+    both memories (or, when both find it, one link is lost)."""
+    await _entity_adds(env, locked=False)
+
+
+async def entity_upsert_race_twin(env: tf.Env) -> None:
+    """Twin: the application serializes ``add`` per user id."""
+    await _entity_adds(env, locked=True)
+
+
+async def _entity_deletes(env: tf.Env, *, locked: bool) -> None:
+    memory = tm.make_memory(ALICE, entities=True)
+    with tf.transaction("seed"):
+        for text in ALICE_SAYS:
+            await memory.add(text, user_id="u1")
+    ids = [str(r["id"]) for r in await _all(memory)]
+    lock = asyncio.Lock() if locked else None
+
+    async def delete(memory_id: str) -> None:
+        await tf.gate(tf.GateKind.LLM_DELIVER)
+        async with lock if lock is not None else contextlib.nullcontext():
+            await memory.delete(memory_id)
+
+    await asyncio.gather(*(delete(i) for i in ids))
+    left = _entities(memory)
+    env.invariant(not left, f"entities still linked after deleting every memory: {left}")
+
+
+async def entity_remove_race(env: tf.Env) -> None:
+    """#6243 (``_remove_memory_from_entity_store``): two concurrent deletes of memories
+    that share the entity Alice. Each lists the entity, strips its own id and writes the
+    rest back, so one removal is lost and Alice stays linked to a deleted memory."""
+    await _entity_deletes(env, locked=False)
+
+
+async def entity_remove_race_twin(env: tf.Env) -> None:
+    """Twin: the application serializes ``delete`` per user id."""
+    await _entity_deletes(env, locked=True)

@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import datetime as _dt
 import functools
 import hashlib
@@ -61,6 +62,7 @@ from tanglefuzz.adapters import missing_framework
 try:
     import mem0.memory.main as mem0_main
     import mem0.memory.telemetry as mem0_telemetry
+    import mem0.utils.spacy_models as mem0_spacy
     from mem0 import AsyncMemory, Memory
     from mem0.configs.base import MemoryConfig
     from mem0.embeddings.base import EmbeddingBase
@@ -87,6 +89,11 @@ WRITES = ("insert", "update", "delete")
 _SCOPE_IDS = ("user_id", "agent_id", "run_id")
 _PUBLIC = ("add", "update", "delete", "delete_all", "search", "get", "get_all", "history")
 _GATED = "_tanglefuzz_gated"
+_ENTITIES_ATTR = "_tanglefuzz_entities"
+# during a run: does the public mem0 call in progress extract entities (spaCy)?
+_entities_on: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "tanglefuzz_mem0_entities", default=True
+)
 
 
 # ---------------------------------------------------------------------------
@@ -283,16 +290,24 @@ def _labelled(real: Callable[..., Any], name: str) -> Callable[..., Any]:
         @functools.wraps(real)
         async def amethod(self: Any, *args: Any, **kwargs: Any) -> Any:
             txn = label()
-            with transaction(txn) if txn else contextlib.nullcontext():
-                return await real(self, *args, **kwargs)
+            token = _entities_on.set(getattr(self, _ENTITIES_ATTR, True))
+            try:
+                with transaction(txn) if txn else contextlib.nullcontext():
+                    return await real(self, *args, **kwargs)
+            finally:
+                _entities_on.reset(token)
 
         return amethod
 
     @functools.wraps(real)
     def method(self: Any, *args: Any, **kwargs: Any) -> Any:
         txn = label()
-        with transaction(txn) if txn else contextlib.nullcontext():
-            return real(self, *args, **kwargs)
+        token = _entities_on.set(getattr(self, _ENTITIES_ATTR, True))
+        try:
+            with transaction(txn) if txn else contextlib.nullcontext():
+                return real(self, *args, **kwargs)
+        finally:
+            _entities_on.reset(token)
 
     return method
 
@@ -318,6 +333,9 @@ def _mem0_runtime(rng: random.Random, clock: Clock) -> Iterator[None]:
     patch(mem0_main, "datetime", _VirtualDatetime)
     patch(mem0_main, "MEM0_TELEMETRY", False)
     patch(mem0_telemetry, "MEM0_TELEMETRY", False)
+    real_nlp = mem0_spacy.get_nlp_full
+    # entity extraction (spaCy) only for memories built with make_memory(entities=True)
+    patch(mem0_spacy, "get_nlp_full", lambda: real_nlp() if _entities_on.get() else None)
     for cls in (Memory, AsyncMemory):
         for name in _PUBLIC:
             if name in vars(cls):
@@ -451,10 +469,16 @@ def make_memory(
     dims: int = 16,
     collection: str = "tanglefuzz",
     persist: bool = False,
+    entities: bool = False,
 ) -> Any:
     """An ``AsyncMemory`` (or ``Memory`` with ``sync=True``) that needs no network: a
     :class:`ScriptedLlm` with ``policy``, a :class:`HashEmbedder` and FAISS. With
-    ``persist=False`` the FAISS store does not write its files after each change."""
+    ``persist=False`` the FAISS store does not write its files after each change.
+
+    ``entities=True`` keeps mem0's entity store on: memories are linked to the entities
+    spaCy's ``en_core_web_sm`` finds in them (mem0 #6243 lives there). With the default
+    ``False`` entity extraction is off during schedules, as when spaCy is not
+    installed. Outside a schedule mem0 behaves as stock either way."""
     llm, embedder = ScriptedLlm(policy), HashEmbedder(dims)
     real_llm = LlmFactory.__dict__["create"]
     real_embedder = EmbedderFactory.__dict__["create"]
@@ -468,6 +492,7 @@ def make_memory(
         EmbedderFactory.create = real_embedder  # type: ignore[method-assign]
     if not persist:
         memory.vector_store.path = None
+    setattr(memory, _ENTITIES_ATTR, entities)
     return memory
 
 
