@@ -35,13 +35,13 @@ from openai.types.responses import (
     ResponseOutputText,
 )
 
-from tanglefuzz.controller import TangleLoop, current, gate, register_runtime_patch
+from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind
 
 
 @register_runtime_patch
 @contextlib.contextmanager
-def _no_trace_export(rng: random.Random, loop: TangleLoop) -> Any:
+def _no_trace_export(rng: random.Random, loop: Clock) -> Any:
     """Tracing ids and the background exporter are not under schedule control, and
     exporting needs a network key; switch tracing off for the run."""
     from agents.tracing import get_trace_provider

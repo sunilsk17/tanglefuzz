@@ -65,3 +65,30 @@ def test_runs_are_fully_deterministic() -> None:
     b = tf.run_schedule(p.toolnode_pipeline, tf.POS(), seed=3, checks=checkers.ALL_CHECKS)
     assert [str(v) for v in a.violations] == [str(v) for v in b.violations]
     assert [o.value for o in a.history] == [o.value for o in b.history]
+
+
+def test_sync_toolnode_reordering_in_thread_mode() -> None:
+    fifo = tf.explore(p.toolnode_pipeline_sync, strategy="fifo", schedules=2)
+    assert fifo.ok, fifo.summary()
+    report = tf.explore(
+        p.toolnode_pipeline_sync, strategy="pos", schedules=20, checks=checkers.ALL_CHECKS
+    )
+    assert "A6-tool-effect-reordering" in kinds(report)
+    assert report.failures[0].deterministic is True
+
+
+def test_9676_parallel_node_reruns_after_hitl_resume() -> None:
+    """FINDINGS L5: thread mode plus race points on PregelLoop.checkpoint_pending_writes.
+    Confirmed without tanglefuzz too (34/3000 runs at a 1 us GIL switch interval)."""
+    report = tf.explore(p.hitl_parallel_exit, strategy="fifo", schedules=1)
+    (failure,) = report.failures
+    found = {v.kind for v in failure.violations}
+    assert {"G-single", "invariant"} <= found
+    assert "node runs {'a': 2, 'b': 1}" in str(failure.violations)
+    assert failure.deterministic is True
+    # with durability="async" the pending write is lost too, but the checkpointer
+    # already holds it, so nothing re-runs
+    report = tf.explore(p.hitl_parallel_async, strategy="pos", schedules=20, stop_after=None)
+    assert kinds(report) == {"G-single"}
+    # without race points, put_writes is atomic between scheduling points: clean
+    assert tf.explore(p.hitl_parallel_exit_no_race_points, strategy="pos", schedules=20).ok

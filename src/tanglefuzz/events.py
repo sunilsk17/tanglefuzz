@@ -25,6 +25,7 @@ class GateKind(StrEnum):
     PERSIST_WRITE = "persist.write"
     ROUTE = "route"
     THREAD = "thread.run"
+    BLOCK = "sync.block"  # thread mode: a contended lock, a join, a sleep, a wait
     CRASH = "crash"
 
     @property

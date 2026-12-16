@@ -8,12 +8,14 @@ from tanglefuzz._version import __version__
 from tanglefuzz.checkers import Violation
 from tanglefuzz.controller import (
     Controller,
+    ControllerBase,
     Deadlock,
     ScheduleDiverged,
     StepLimitExceeded,
     TangleLoop,
     current,
     gate,
+    gate_sync,
     transaction,
 )
 from tanglefuzz.events import Event, GateKind, History, Op, OpType
@@ -28,11 +30,14 @@ from tanglefuzz.strategies import (
     Strategy,
     make_strategy,
 )
+from tanglefuzz.threads import BlockedOutsideControl, ThreadController
 
 __all__ = [
     "PCT",
     "POS",
+    "BlockedOutsideControl",
     "Controller",
+    "ControllerBase",
     "Deadlock",
     "Env",
     "Event",
@@ -50,12 +55,14 @@ __all__ = [
     "StepLimitExceeded",
     "Strategy",
     "TangleLoop",
+    "ThreadController",
     "Violation",
     "__version__",
     "checkers",
     "current",
     "explore",
     "gate",
+    "gate_sync",
     "make_strategy",
     "replay",
     "run_schedule",

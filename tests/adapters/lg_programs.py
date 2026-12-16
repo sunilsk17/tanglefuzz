@@ -202,3 +202,97 @@ async def store_parallel_counter(env: tf.Env) -> None:
     env.invariant(
         item is not None and item.value["n"] == 2, f"visits={item.value if item else None}"
     )
+
+
+# --- thread mode (sync graphs) ----------------------------------------------------
+
+
+def toolnode_pipeline_sync(env: tf.Env) -> None:
+    """The ToolNode reordering on a sync graph: ToolNode runs the calls on executor
+    threads, which thread mode controls."""
+    infra: list[str] = []
+
+    def make(step: str) -> Any:
+        def body() -> str:
+            infra.append(step)
+            return f"{step}: done"
+
+        body.__name__ = step
+        body.__doc__ = f"Pipeline step {step}."
+        return tool(body)
+
+    model = tlg.ScriptedChatModel(
+        policy=tlg.sequence(tlg.tool_calls(*[(n, {}) for n in PIPELINE]), "deployed")
+    )
+
+    def agent(state: MessagesState) -> dict[str, Any]:
+        return {"messages": [model.invoke(state["messages"])]}
+
+    tools = [make(n) for n in PIPELINE]
+    builder = StateGraph(MessagesState)
+    builder.add_node("agent", agent)
+    builder.add_node("tools", ToolNode(tools, wrap_tool_call=tlg.tool_gate_sync()))
+    builder.add_edge(START, "agent")
+    builder.add_conditional_edges("agent", tools_condition)
+    builder.add_edge("tools", "agent")
+    graph: Any = builder.compile()
+    out = graph.invoke({"messages": [("user", "deploy")]})
+    order = [m.name for m in out["messages"] if m.type == "tool"]
+    env.invariant(order == PIPELINE, f"transcript order changed: {order}")
+    env.invariant(infra == PIPELINE, f"effects ran as {infra}")
+
+
+class _Approval(TypedDict, total=False):
+    done: Annotated[list[str], operator.add]
+    answer: str
+
+
+def _hitl_parallel(env: tf.Env, durability: Any, races: bool) -> None:
+    """LangGraph #9676 / #8115: two parallel nodes and a HITL interrupt in one
+    superstep, then resume. Worker threads commit their writes through
+    ``PregelLoop.put_writes``, which rebuilds ``checkpoint_pending_writes`` without a
+    lock; a lost pending write makes the resume run that node again."""
+    import contextlib
+
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.types import interrupt
+
+    runs: dict[str, int] = {}
+
+    def node(name: str) -> Any:
+        def body(state: _Approval) -> dict[str, Any]:
+            runs[name] = runs.get(name, 0) + 1
+            return {"done": [name]}
+
+        return body
+
+    def ask(state: _Approval) -> dict[str, Any]:
+        return {"answer": interrupt("approve?")}
+
+    builder = StateGraph(_Approval)
+    for name in ("a", "b"):
+        builder.add_node(name, node(name))
+        builder.add_edge(START, name)
+        builder.add_edge(name, END)
+    builder.add_node("ask", ask)
+    builder.add_edge(START, "ask")
+    builder.add_edge("ask", END)
+    graph = builder.compile(checkpointer=tlg.gate_checkpointer(InMemorySaver()))
+    config: Any = {"configurable": {"thread_id": "t"}}
+    with tlg.race_points() if races else contextlib.nullcontext():
+        graph.invoke({}, config, durability=durability)
+        out = graph.invoke(Command(resume="yes"), config, durability=durability)
+    env.invariant(runs == {"a": 1, "b": 1}, f"node runs {runs}")
+    env.invariant(sorted(out.get("done", [])) == ["a", "b"], f"final done {out.get('done')}")
+
+
+def hitl_parallel_exit(env: tf.Env) -> None:
+    _hitl_parallel(env, "exit", races=True)
+
+
+def hitl_parallel_async(env: tf.Env) -> None:
+    _hitl_parallel(env, "async", races=True)
+
+
+def hitl_parallel_exit_no_race_points(env: tf.Env) -> None:
+    _hitl_parallel(env, "exit", races=False)

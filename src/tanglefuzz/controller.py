@@ -16,12 +16,12 @@ import uuid
 import weakref
 from collections.abc import Callable, Coroutine, Iterator
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, Protocol
 
 from tanglefuzz.events import Event, GateKind, History, OpType
 from tanglefuzz.strategies import Strategy
 
-_current: ContextVar[Controller | None] = ContextVar("tanglefuzz_controller", default=None)
+_current: ContextVar[ControllerBase | None] = ContextVar("tanglefuzz_controller", default=None)
 _txn: ContextVar[str | None] = ContextVar("tanglefuzz_txn", default=None)
 
 _EPOCH = 1_800_000_000.0  # fixed wall-clock origin for virtual time.time()
@@ -46,17 +46,42 @@ class ScheduleDiverged(ControlError):
     deterministic under the controlled schedule."""
 
 
-def current() -> Controller | None:
-    """The controller of the schedule being run, or None outside tanglefuzz."""
-    return _current.get()
+class Clock(Protocol):
+    def time(self) -> float: ...
+
+
+# set by thread mode (tanglefuzz.threads) for the duration of a run; threads do not
+# inherit context variables, so controlled threads find their controller here
+_thread_controller: ControllerBase | None = None
+
+
+def current() -> ControllerBase | None:
+    """The controller of the schedule being run, or None outside tanglefuzz (and in
+    threads tanglefuzz does not control)."""
+    controller = _current.get()
+    if controller is not None:
+        return controller
+    tc = _thread_controller
+    if tc is not None and tc.controls_current_thread():
+        return tc
+    return None
 
 
 async def gate(kind: GateKind, key: str | None = None, **detail: Any) -> None:
     """Park the calling task until the controller releases it. A no-op outside a run,
     so instrumented code also works normally."""
-    controller = _current.get()
+    controller = current()
     if controller is not None:
         await controller.gate(kind, key, **detail)
+
+
+def gate_sync(kind: GateKind, key: str | None = None, **detail: Any) -> None:
+    """The gate for synchronous code. In thread mode the calling thread parks until the
+    controller picks this event; in asyncio mode (where sync code cannot park) and
+    outside a run it is a no-op."""
+    controller = current()
+    if controller is not None:
+        controller.gate_sync(kind, key, **detail)
 
 
 class TangleLoop(asyncio.SelectorEventLoop):
@@ -126,8 +151,124 @@ class TangleLoop(asyncio.SelectorEventLoop):
         return self.create_task(run_sync())
 
 
-class Controller:
-    """Owns the scheduling decisions and the history of one schedule."""
+class ControllerBase:
+    """Scheduling decisions and the recorded history of one schedule. The asyncio
+    :class:`Controller` and the thread-mode controller share this recording API."""
+
+    def __init__(self, strategy: Strategy, *, max_steps: int = 10_000) -> None:
+        self.strategy = strategy
+        self.max_steps = max_steps
+        self.history = History()
+        self.trace: list[Event] = []
+        self._next_event = 0
+        self._next_write = 0
+        self._versions: dict[str, str | None] = {}
+        self.meta: dict[str, Any] = {}  # scratch space for adapters, per schedule
+
+    async def gate(self, kind: GateKind, key: str | None = None, **detail: Any) -> None:
+        raise NotImplementedError
+
+    def gate_sync(self, kind: GateKind, key: str | None = None, **detail: Any) -> None:
+        """Sync code cannot park on an asyncio controller: no scheduling point."""
+
+    def controls_current_thread(self) -> bool:
+        return False
+
+    def time(self) -> float:
+        raise NotImplementedError
+
+    def _new_event(self, kind: GateKind, key: str | None, detail: dict[str, Any]) -> Event:
+        event = Event(self._next_event, self.task_name(), kind, key, detail)
+        self._next_event += 1
+        return event
+
+    def task_name(self) -> str:
+        raise NotImplementedError
+
+    # recording -------------------------------------------------------------
+    def txn(self) -> str:
+        return _txn.get() or self.task_name()
+
+    def version(self, key: str) -> str | None:
+        """The write id of the latest recorded write to ``key`` (None: initial value)."""
+        return self._versions.get(key)
+
+    def read(
+        self,
+        key: str,
+        value: Any = None,
+        *,
+        version: str | object | None = ...,
+        txn: str | None = None,
+    ) -> None:
+        """Record a read. ``version`` defaults to the latest write of ``key``; pass an
+        explicit write id when the reader saw an older snapshot."""
+        write_id = self._versions.get(key) if version is ... else version
+        self.history.record(
+            self.task_name(),
+            OpType.OK,
+            "read",
+            key=key,
+            value=value,
+            write_id=write_id,  # type: ignore[arg-type]
+            txn=txn or self.txn(),
+        )
+
+    def write(self, key: str, value: Any = None, *, txn: str | None = None) -> str:
+        """Record a write and return its unique write id."""
+        self._next_write += 1
+        write_id = f"w{self._next_write}"
+        self._versions[key] = write_id
+        self.history.record(
+            self.task_name(),
+            OpType.OK,
+            "write",
+            key=key,
+            value=value,
+            write_id=write_id,
+            txn=txn or self.txn(),
+        )
+        return write_id
+
+    def tool_start(self, call_id: str, name: str, **info: Any) -> None:
+        self.history.record(
+            self.task_name(),
+            OpType.INVOKE,
+            "tool",
+            key=call_id,
+            value={"name": name, **info},
+            txn=self.txn(),
+        )
+
+    def tool_commit(self, call_id: str, name: str, ok: bool | None = True, **info: Any) -> None:
+        """Record a tool call's outcome: ok, failed, or ``ok=None`` for indeterminate
+        (cancelled mid-flight: the effect may or may not have happened)."""
+        self.history.record(
+            self.task_name(),
+            OpType.INFO if ok is None else OpType.OK if ok else OpType.FAIL,
+            "tool",
+            key=call_id,
+            value={"name": name, **info},
+            txn=self.txn(),
+        )
+
+    def snapshot_taken(self) -> None:
+        """Mark that persisted history was inspected, so the effect ledger applies even
+        if it holds no tool calls at all. Adapters call it before ``persisted``."""
+        self.history.record(self.task_name(), OpType.OK, "persist", key=None)
+
+    def persisted(self, call_id: str, **info: Any) -> None:
+        """Record that a tool call (and its result) is present in persisted history."""
+        self.history.record(self.task_name(), OpType.OK, "persist", key=call_id, value=info or None)
+
+    def abort(self, txn: str | None = None) -> None:
+        """Mark a transaction as aborted: its writes must not be read (G1a)."""
+        self.history.record(self.task_name(), OpType.FAIL, "txn", txn=txn or self.txn())
+
+
+class Controller(ControllerBase):
+    """Drives an asyncio program: owns the scheduling decisions and the history of one
+    schedule."""
 
     def __init__(
         self,
@@ -137,22 +278,20 @@ class Controller:
         max_steps: int = 10_000,
         max_spins: int = 100_000,
     ) -> None:
-        self.strategy = strategy
+        super().__init__(strategy, max_steps=max_steps)
         self.loop = loop
-        self.max_steps = max_steps
         self.max_spins = max_spins
-        self.history = History()
-        self.trace: list[Event] = []
         self._pending: dict[int, tuple[Event, asyncio.Future[None]]] = {}
-        self._next_event = 0
-        self._next_write = 0
-        self._versions: dict[str, str | None] = {}
-        self.meta: dict[str, Any] = {}  # scratch space for adapters, per schedule
+
+    def task_name(self) -> str:
+        return self.loop.task_name()
+
+    def time(self) -> float:
+        return self.loop.time()
 
     # gates -------------------------------------------------------------------
     async def gate(self, kind: GateKind, key: str | None = None, **detail: Any) -> None:
-        event = Event(self._next_event, self.loop.task_name(), kind, key, detail)
-        self._next_event += 1
+        event = self._new_event(kind, key, detail)
         future: asyncio.Future[None] = self.loop.create_future()
         self._pending[event.id] = (event, future)
         try:
@@ -215,82 +354,6 @@ class Controller:
                 break
             await asyncio.sleep(0)
 
-    # recording -------------------------------------------------------------
-    def task_name(self) -> str:
-        return self.loop.task_name()
-
-    def txn(self) -> str:
-        return _txn.get() or self.task_name()
-
-    def version(self, key: str) -> str | None:
-        """The write id of the latest recorded write to ``key`` (None: initial value)."""
-        return self._versions.get(key)
-
-    def read(self, key: str, value: Any = None, *, version: str | object | None = ...) -> None:
-        """Record a read. ``version`` defaults to the latest write of ``key``; pass an
-        explicit write id when the reader saw an older snapshot."""
-        write_id = self._versions.get(key) if version is ... else version
-        self.history.record(
-            self.task_name(),
-            OpType.OK,
-            "read",
-            key=key,
-            value=value,
-            write_id=write_id,  # type: ignore[arg-type]
-            txn=self.txn(),
-        )
-
-    def write(self, key: str, value: Any = None) -> str:
-        """Record a write and return its unique write id."""
-        self._next_write += 1
-        write_id = f"w{self._next_write}"
-        self._versions[key] = write_id
-        self.history.record(
-            self.task_name(),
-            OpType.OK,
-            "write",
-            key=key,
-            value=value,
-            write_id=write_id,
-            txn=self.txn(),
-        )
-        return write_id
-
-    def tool_start(self, call_id: str, name: str, **info: Any) -> None:
-        self.history.record(
-            self.task_name(),
-            OpType.INVOKE,
-            "tool",
-            key=call_id,
-            value={"name": name, **info},
-            txn=self.txn(),
-        )
-
-    def tool_commit(self, call_id: str, name: str, ok: bool | None = True, **info: Any) -> None:
-        """Record a tool call's outcome: ok, failed, or ``ok=None`` for indeterminate
-        (cancelled mid-flight: the effect may or may not have happened)."""
-        self.history.record(
-            self.task_name(),
-            OpType.INFO if ok is None else OpType.OK if ok else OpType.FAIL,
-            "tool",
-            key=call_id,
-            value={"name": name, **info},
-            txn=self.txn(),
-        )
-
-    def snapshot_taken(self) -> None:
-        """Mark that persisted history was inspected, so the effect ledger applies even
-        if it holds no tool calls at all. Adapters call it before ``persisted``."""
-        self.history.record(self.task_name(), OpType.OK, "persist", key=None)
-
-    def persisted(self, call_id: str, **info: Any) -> None:
-        """Record that a tool call (and its result) is present in persisted history."""
-        self.history.record(self.task_name(), OpType.OK, "persist", key=call_id, value=info or None)
-
-    def abort(self, txn: str | None = None) -> None:
-        """Mark a transaction as aborted: its writes must not be read (G1a)."""
-        self.history.record(self.task_name(), OpType.FAIL, "txn", txn=txn or self.txn())
-
 
 @contextlib.contextmanager
 def transaction(label: str) -> Iterator[None]:
@@ -302,7 +365,7 @@ def transaction(label: str) -> Iterator[None]:
         _txn.reset(token)
 
 
-RuntimePatch = Callable[[random.Random, "TangleLoop"], contextlib.AbstractContextManager[Any]]
+RuntimePatch = Callable[[random.Random, Clock], contextlib.AbstractContextManager[Any]]
 _RUNTIME_PATCHES: list[RuntimePatch] = []
 
 
@@ -316,7 +379,7 @@ def register_runtime_patch(patch: RuntimePatch) -> RuntimePatch:
 
 
 @contextlib.contextmanager
-def deterministic_runtime(seed: int, loop: TangleLoop) -> Iterator[random.Random]:
+def deterministic_runtime(seed: int, loop: Clock) -> Iterator[random.Random]:
     """Seed ``random``, make ``uuid.uuid4`` seeded and make ``time.time`` virtual for
     the duration of one schedule. Best effort: code that imported these names directly
     is not covered, which the double-replay check reports."""
@@ -347,7 +410,7 @@ def deterministic_runtime(seed: int, loop: TangleLoop) -> Iterator[random.Random
         random.setstate(state)
 
 
-def bind(controller: Controller) -> Any:
+def bind(controller: ControllerBase) -> Any:
     return _current.set(controller)
 
 

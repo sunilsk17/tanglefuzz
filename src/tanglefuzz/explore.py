@@ -1,12 +1,16 @@
 """Exploration: run a program under many schedules, check each history, replay failures.
 
-A *program* is ``async def program(env: Env) -> None``. It builds whatever it tests
-(agents, graphs, tools) inside the call, so every schedule starts from fresh state.
+A *program* is ``async def program(env: Env) -> None`` (asyncio mode) or a plain
+``def program(env: Env) -> None`` (thread mode, see :mod:`tanglefuzz.threads`). It builds
+whatever it tests (agents, graphs, tools) inside the call, so every schedule starts from
+fresh state.
 """
 
 from __future__ import annotations
 
+import contextlib
 import importlib
+import inspect
 import json
 import random
 import traceback
@@ -18,8 +22,10 @@ from typing import Any
 from tanglefuzz._version import __version__
 from tanglefuzz.checkers import DEFAULT_CHECKS, Checker, Violation, run_checks
 from tanglefuzz.controller import (
+    Clock,
     ControlError,
     Controller,
+    ControllerBase,
     TangleLoop,
     bind,
     deterministic_runtime,
@@ -29,15 +35,16 @@ from tanglefuzz.controller import (
 from tanglefuzz.events import Event, History
 from tanglefuzz.objects import SharedState
 from tanglefuzz.strategies import Replay, Strategy, make_strategy
+from tanglefuzz.threads import ThreadController, controlled_threading
 
-Program = Callable[["Env"], Awaitable[Any]]
+Program = Callable[["Env"], Awaitable[Any]] | Callable[["Env"], Any]
 
 
 class Env:
     """What a program gets: the controller's recording API, a seeded RNG, shared-state
     factories, and a place to register checks and invariants."""
 
-    def __init__(self, controller: Controller, rng: random.Random) -> None:
+    def __init__(self, controller: ControllerBase, rng: random.Random) -> None:
         self.controller = controller
         self.rng = rng
         self.checks: list[Checker] = []
@@ -162,20 +169,42 @@ def run_schedule(
     seed: int,
     checks: Iterable[Checker] = DEFAULT_CHECKS,
     max_steps: int = 10_000,
+    block_timeout: float = 10.0,
 ) -> ScheduleResult:
-    """Run ``program`` once under ``strategy`` reset with ``seed``."""
+    """Run ``program`` once under ``strategy`` reset with ``seed``. An ``async`` program
+    runs on the controlled event loop; a plain function runs in thread mode
+    (:mod:`tanglefuzz.threads`), where ``block_timeout`` bounds how long a thread may
+    block outside control."""
     strategy.reset(seed)
-    loop = TangleLoop()
-    controller = Controller(strategy, loop, max_steps=max_steps)
+    threaded = not inspect.iscoroutinefunction(program)
+    loop: TangleLoop | None = None
+    controller: ControllerBase
+    if threaded:
+        controller = ThreadController(strategy, max_steps=max_steps, block_timeout=block_timeout)
+        clock: Clock = controller
+        token = None
+    else:
+        loop = TangleLoop()
+        controller = clock = Controller(strategy, loop, max_steps=max_steps)
+        token = bind(controller)
     error: str | None = None
     violations: list[Violation] = []
     env: Env | None = None
-    token = bind(controller)
     try:
-        with deterministic_runtime(seed, loop) as rng:
+        with (
+            deterministic_runtime(seed, clock) as rng,
+            controlled_threading(controller)  # type: ignore[arg-type]
+            if threaded
+            else contextlib.nullcontext(),
+        ):
             env = Env(controller, rng)
             try:
-                loop.run_until_complete(controller.drive(program(env)))  # type: ignore[arg-type]
+                if isinstance(controller, ThreadController):
+                    run_env = env
+                    controller.drive(lambda: program(run_env))
+                else:
+                    assert loop is not None
+                    loop.run_until_complete(controller.drive(program(env)))  # type: ignore[arg-type]
             except ControlError as exc:
                 error = f"{type(exc).__name__}: {exc}"
                 violations.append(Violation(type(exc).__name__.lower(), str(exc)))
@@ -187,8 +216,15 @@ def run_schedule(
                 tb = "".join(traceback.format_exception(exc))
                 violations.append(Violation("crash", error, details={"traceback": tb}))
     finally:
-        unbind(token)
-        loop.close()
+        if token is not None:
+            unbind(token)
+        if loop is not None:
+            loop.close()
+    if isinstance(controller, ThreadController):
+        for name, thread_exc in controller.thread_errors:
+            tb = "".join(traceback.format_exception(thread_exc))
+            message = f"uncaught in thread {name}: {type(thread_exc).__name__}: {thread_exc}"
+            violations.append(Violation("thread-crash", message, details={"traceback": tb}))
     if env is not None:
         violations.extend(env.violations)
         violations.extend(run_checks(controller.history, [*checks, *env.checks]))
@@ -211,10 +247,17 @@ def replay(
     seed: int = 0,
     checks: Iterable[Checker] = DEFAULT_CHECKS,
     max_steps: int = 10_000,
+    block_timeout: float = 10.0,
 ) -> ScheduleResult:
     """Re-run a recorded schedule exactly."""
-    result = run_schedule(program, Replay(choices), seed=seed, checks=checks, max_steps=max_steps)
-    return result
+    return run_schedule(
+        program,
+        Replay(choices),
+        seed=seed,
+        checks=checks,
+        max_steps=max_steps,
+        block_timeout=block_timeout,
+    )
 
 
 def explore(
@@ -225,6 +268,7 @@ def explore(
     seed: int = 0,
     checks: Iterable[Checker] = DEFAULT_CHECKS,
     max_steps: int = 10_000,
+    block_timeout: float = 10.0,
     stop_after: int | None = 1,
     verify: bool = True,
     **strategy_options: Any,
@@ -243,14 +287,26 @@ def explore(
     traces: set[tuple[int, ...]] = set()
     run = 0
     for i in range(schedules):
-        result = run_schedule(program, strat, seed=seed + i, checks=checks, max_steps=max_steps)
+        result = run_schedule(
+            program,
+            strat,
+            seed=seed + i,
+            checks=checks,
+            max_steps=max_steps,
+            block_timeout=block_timeout,
+        )
         result.options = dict(strategy_options)
         run += 1
         traces.add(tuple(result.choices))
         if result.failed:
             if verify:
                 again = replay(
-                    program, result.choices, seed=result.seed, checks=checks, max_steps=max_steps
+                    program,
+                    result.choices,
+                    seed=result.seed,
+                    checks=checks,
+                    max_steps=max_steps,
+                    block_timeout=block_timeout,
                 )
                 result.deterministic = again.signature() == result.signature() and sorted(
                     v.kind for v in again.violations

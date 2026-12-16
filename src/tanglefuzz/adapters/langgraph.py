@@ -21,7 +21,7 @@ import contextlib
 import itertools
 import random
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Sequence
 from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -31,7 +31,7 @@ from langgraph.store.base import BaseStore, GetOp, Op, PutOp, Result
 from pydantic import ConfigDict, Field
 
 from tanglefuzz.checkers import Violation
-from tanglefuzz.controller import TangleLoop, current, gate, register_runtime_patch
+from tanglefuzz.controller import Clock, current, gate, gate_sync, register_runtime_patch
 from tanglefuzz.events import GateKind
 
 Policy = Callable[[list[BaseMessage]], "BaseMessage | str"]
@@ -39,7 +39,7 @@ Policy = Callable[[list[BaseMessage]], "BaseMessage | str"]
 
 @register_runtime_patch
 @contextlib.contextmanager
-def _seeded_langchain_ids(rng: random.Random, loop: TangleLoop) -> Any:
+def _seeded_langchain_ids(rng: random.Random, loop: Clock) -> Any:
     """langchain-core draws run and message ids from ``uuid_utils.uuid7``; seed them."""
     import langchain_core.utils.uuid as lc_uuid
 
@@ -128,7 +128,9 @@ class ScriptedChatModel(BaseChatModel):
         run_manager: Any = None,
         **kwargs: Any,
     ) -> ChatResult:
-        return self._reply(messages)
+        result = self._reply(messages)
+        gate_sync(GateKind.LLM_DELIVER, None, agent=self.agent)  # thread mode only
+        return result
 
     async def _agenerate(
         self,
@@ -188,6 +190,32 @@ def tool_gate() -> ToolWrapper:
             if ctl is not None:
                 ctl.tool_commit(call_id, name, ok=None, batch=batch, index=index)
             raise
+        except BaseException:
+            if ctl is not None:
+                ctl.tool_commit(call_id, name, ok=False, batch=batch, index=index)
+            raise
+        if ctl is not None:
+            ctl.tool_commit(call_id, name, batch=batch, index=index)
+        return result
+
+    return wrapper
+
+
+def tool_gate_sync() -> Callable[[Any, Callable[[Any], Any]], Any]:
+    """The ``wrap_tool_call`` counterpart of :func:`tool_gate` for sync graphs in thread
+    mode: ``ToolNode(tools, wrap_tool_call=tool_gate_sync())``."""
+
+    def wrapper(request: Any, execute: Callable[[Any], Any]) -> Any:
+        call = request.tool_call
+        call_id = str(call.get("id"))
+        name = str(call.get("name"))
+        batch, index = _locate(request.state, call_id)
+        ctl = current()
+        if ctl is not None:
+            ctl.tool_start(call_id, name, batch=batch, index=index)
+        gate_sync(GateKind.TOOL_START, f"tool:{name}", call_id=call_id)
+        try:
+            result = execute(request)
         except BaseException:
             if ctl is not None:
                 ctl.tool_commit(call_id, name, ok=False, batch=batch, index=index)
@@ -289,9 +317,23 @@ def record_persisted(messages: Sequence[BaseMessage]) -> None:
 
 
 def gate_checkpointer(saver: Any) -> Any:
-    """Make a checkpointer's async writes scheduling points: ``aput`` and
-    ``aput_writes`` park at ``persist.write`` first. Patches the instance in place and
-    returns it. Persistence races (LangGraph #8115, #8039, #9676) live here."""
+    """Make a checkpointer's writes scheduling points: ``aput``/``put`` and
+    ``aput_writes``/``put_writes`` park at ``persist.write`` first (the sync ones in thread
+    mode). Patches the instance in place and returns it. Persistence races (LangGraph
+    #8115, #8039, #9676) live here."""
+    for name in ("put", "put_writes", "delete_thread"):
+        original_sync = getattr(saver, name, None)
+        if original_sync is None:
+            continue
+
+        def make_sync(method: Callable[..., Any], label: str) -> Callable[..., Any]:
+            def gated(*args: Any, **kwargs: Any) -> Any:
+                gate_sync(GateKind.PERSIST_WRITE, f"checkpoint:{label}")
+                return method(*args, **kwargs)
+
+            return gated
+
+        setattr(saver, name, make_sync(original_sync, name))
     for name in ("aput", "aput_writes", "adelete_thread"):
         original = getattr(saver, name, None)
         if original is None:
@@ -306,6 +348,68 @@ def gate_checkpointer(saver: Any) -> Any:
 
         setattr(saver, name, make(original, name))
     return saver
+
+
+@contextlib.contextmanager
+def race_points(
+    attributes: Iterable[tuple[type, str]] | None = None,
+) -> Iterator[None]:
+    """Expose races on framework-internal attributes that sync (thread-mode) graphs
+    mutate from several worker threads. Each attribute becomes a recorded read (followed
+    by a scheduling point) and a recorded write, under the key ``Class.attr``. The
+    default is ``PregelLoop.checkpoint_pending_writes``, which ``put_writes`` rebuilds
+    from worker threads without a lock (LangGraph #8115). Opt in by wrapping the graph
+    calls of a thread-mode program. A read starts a new transaction of the reading
+    thread and its later writes belong to it, so a lost update shows as ``G-single``.
+    In-place mutation (``.extend``) is not seen as a write."""
+    if attributes is None:
+        from langgraph.pregel._loop import PregelLoop
+
+        attributes = [(PregelLoop, "checkpoint_pending_writes")]
+    installed: list[tuple[type, str, Any]] = []
+    epochs: dict[str, int] = {}  # per thread: each read starts a new transaction
+
+    def txn_of(ctl: Any, *, new: bool) -> str:
+        name = str(ctl.task_name())
+        if new:
+            epochs[name] = epochs.get(name, 0) + 1
+        return f"{name}#{epochs.get(name, 0)}"
+
+    for cls, attr in attributes:
+        key = f"{cls.__name__}.{attr}"
+
+        def getter(obj: Any, attr: str = attr, key: str = key) -> Any:
+            try:
+                value = obj.__dict__[attr]
+            except KeyError:
+                raise AttributeError(attr) from None
+            ctl = current()
+            if ctl is not None:
+                size = len(value) if isinstance(value, list) else None
+                ctl.read(key, size, txn=txn_of(ctl, new=True))
+                gate_sync(GateKind.STATE_READ, key)
+            return value
+
+        def setter(obj: Any, value: Any, attr: str = attr, key: str = key) -> None:
+            obj.__dict__[attr] = value
+            ctl = current()
+            if ctl is not None:
+                size = len(value) if isinstance(value, list) else None
+                ctl.write(key, size, txn=txn_of(ctl, new=False))
+
+        installed.append((cls, attr, cls.__dict__.get(attr, _MISSING)))
+        setattr(cls, attr, property(getter, setter))
+    try:
+        yield
+    finally:
+        for cls, attr, old in installed:
+            if old is _MISSING:
+                delattr(cls, attr)
+            else:
+                setattr(cls, attr, old)
+
+
+_MISSING = object()
 
 
 def agent_middleware() -> Any:
