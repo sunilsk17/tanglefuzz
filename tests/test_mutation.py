@@ -171,7 +171,7 @@ def test_classify_crash_rules() -> None:
     ("kind", "family"),
     [("G-single", "serializability"), ("A6-tool-effect-reordering", "tool-order"),
      ("budget-overdraw", "protocol"), ("outcome-not-serializable", "outcome"),
-     ("schedule-diverged", "crash"), ("deadlock", "liveness")],
+     ("thread-crash", "crash"), ("deadlock", "liveness")],
 )  # fmt: skip
 def test_families(kind: str, family: str) -> None:
     assert mutation.family(kind) == family

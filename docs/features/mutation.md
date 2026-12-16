@@ -124,7 +124,7 @@ Findings:
    stock order already exhibits the reintroduced race, or the fault is wrong in every
    order). The 11 that need search include read skew, the parallelized refund/cancel
    (A6), the early fan-in signal, both cancel-race mutants (protocol checker) and the
-   FAISS swap. POS kills all 46, within 1.4 schedules on average; dpor kills 45 and
+   FAISS swap. POS kills all 46, within 1.4 schedules on average; dpor kills 46 and
    exhausts the space for 84 of 100 mutants. Its one miss, the parallelized MCP progress
    reports, needs a deep reordering that dpor's depth-first order does not reach within
    200 schedules (POS: 125 of 150 schedules fail).
@@ -156,9 +156,10 @@ Findings:
   `AliasState` mutants are wrong in every order (killed by FIFO, and the outcome oracle
   cannot see them because the serial runs are wrong too). They still measure whether
   some oracle notices, but not search power.
-- **A KeyError is reported as `schedule-diverged`.** `run_schedule` catches
-  `LookupError` for replay divergence, so a `KeyError` or `IndexError` raised by the
-  program is reported as `schedule-diverged`. The analysis maps that kind to the crash
-  family.
+- **Fixed: a program's KeyError was reported as `schedule-diverged`.** `run_schedule`
+  caught every `LookupError` as a replay divergence. Divergence now raises its own
+  `tf.ScheduleDiverged`, so a `KeyError` or `IndexError` from the program is a `crash`
+  (regression test in `tests/test_core.py`). With the fix, dpor kills all 46 mutants
+  (it was 45: one dpor run had mistaken a program error for its own divergence).
 - **First-order mutants only**, one edit each, on 31 small twins. Higher-order mutants
   (e.g. `SplitRMW` after `RemoveLock`) are not generated.

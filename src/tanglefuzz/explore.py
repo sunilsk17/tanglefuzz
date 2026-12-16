@@ -37,7 +37,7 @@ from tanglefuzz.controller import (
 from tanglefuzz.events import Event, History
 from tanglefuzz.objects import Budget, SharedState
 from tanglefuzz.search import Coverage, schedule_coverage
-from tanglefuzz.strategies import Replay, Strategy, make_strategy
+from tanglefuzz.strategies import Replay, ScheduleDiverged, Strategy, make_strategy
 from tanglefuzz.threads import ThreadController, controlled_threading
 
 if TYPE_CHECKING:
@@ -237,7 +237,7 @@ def run_schedule(
             except ControlError as exc:
                 error = f"{type(exc).__name__}: {exc}"
                 violations.append(Violation(type(exc).__name__.lower(), str(exc)))
-            except LookupError as exc:  # Replay divergence
+            except ScheduleDiverged as exc:
                 error = f"ScheduleDiverged: {exc}"
                 violations.append(Violation("schedule-diverged", str(exc)))
             except Exception as exc:

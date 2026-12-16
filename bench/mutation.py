@@ -64,9 +64,7 @@ FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("protocol", ("approval-", "budget-", "tenant-", "rpc-", "session-", "cancel-", "protocol-")),
     ("outcome", ("outcome-",)),
     ("invariant", ("invariant",)),
-    # run_schedule reports a KeyError or IndexError the program raises as
-    # "schedule-diverged" (it catches LookupError for replay divergence)
-    ("crash", ("crash", "thread-crash", "schedule-diverged")),
+    ("crash", ("crash", "thread-crash")),
     ("liveness", ("deadlock", "steplimitexceeded", "blockedoutsidecontrol")),
 )
 FAMILY_NAMES = [name for name, _ in FAMILIES]

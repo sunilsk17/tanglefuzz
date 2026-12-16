@@ -189,6 +189,18 @@ def test_replay_of_wrong_schedule_diverges() -> None:
     assert result.violations[0].kind == "schedule-diverged"
 
 
+async def raises_key_error(env: tf.Env) -> None:
+    await tf.gate(tf.GateKind.LLM_DELIVER)
+    table: dict[str, int] = {}
+    _ = table["missing"]
+
+
+def test_program_lookup_error_is_a_crash_not_a_divergence() -> None:
+    result = tf.run_schedule(raises_key_error, tf.make_strategy("fifo"), seed=0)
+    assert [v.kind for v in result.violations] == ["crash"]
+    assert "KeyError" in result.violations[0].message
+
+
 def test_uncontrolled_randomness_is_flagged() -> None:
     report = tf.explore(nondeterministic, schedules=1)
     assert report.failures[0].deterministic is False

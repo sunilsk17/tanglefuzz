@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tanglefuzz.events import Event, GateKind, History, Op
-from tanglefuzz.strategies import POS, Strategy
+from tanglefuzz.strategies import POS, ScheduleDiverged, Strategy
 
 TOOLS = "<tools>"
 PERSIST = "<persist>"
@@ -285,7 +285,7 @@ class DPOR(Strategy):
             wanted = self._path[k].chosen
             if wanted not in by_id:
                 self._diverged = True
-                raise LookupError(f"step {k}: event {wanted} is not enabled (enabled: {ids})")
+                raise ScheduleDiverged(f"step {k}: event {wanted} is not enabled (enabled: {ids})")
             chosen = by_id[wanted]
         else:
             sleep = self._child_sleep(k - 1, idset) if k > 0 else {}

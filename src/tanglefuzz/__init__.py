@@ -10,7 +10,6 @@ from tanglefuzz.controller import (
     Controller,
     ControllerBase,
     Deadlock,
-    ScheduleDiverged,
     StepLimitExceeded,
     TangleLoop,
     current,
@@ -33,6 +32,7 @@ from tanglefuzz.strategies import (
     Fifo,
     RandomWalk,
     Replay,
+    ScheduleDiverged,
     Strategy,
     make_strategy,
 )

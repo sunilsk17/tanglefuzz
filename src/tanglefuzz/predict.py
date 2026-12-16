@@ -68,7 +68,7 @@ from tanglefuzz.checkers import DEFAULT_CHECKS, Checker
 from tanglefuzz.events import Event, History
 from tanglefuzz.explore import Program, ScheduleResult, run_schedule, target_name
 from tanglefuzz.search import PERSIST, TOOLS, Footprint, gate_footprint, ops_footprint
-from tanglefuzz.strategies import Strategy, make_strategy
+from tanglefuzz.strategies import ScheduleDiverged, Strategy, make_strategy
 
 REASONS = ("ww-conflict", "rw-conflict", "tool-order", "persist-order", "disable", "unkeyed")
 _RANK = {
@@ -413,7 +413,7 @@ class Reverse(Strategy):
             for event in enabled:
                 if event.id == wanted:
                     return event
-            raise LookupError(f"step {self.step}: event {wanted} is not enabled")
+            raise ScheduleDiverged(f"step {self.step}: event {wanted} is not enabled")
         others = [e for e in enabled if e.id != self.hold]
         if self._following is not None:
             mine = [e for e in others if _same_or_sub(e.task, self._following)]

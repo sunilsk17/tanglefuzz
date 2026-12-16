@@ -43,11 +43,6 @@ class StepLimitExceeded(ControlError):
     ever parking (a livelock)."""
 
 
-class ScheduleDiverged(ControlError):
-    """Replay asked for an event that does not exist in this run: the program is not
-    deterministic under the controlled schedule."""
-
-
 class Clock(Protocol):
     def time(self) -> float: ...
 

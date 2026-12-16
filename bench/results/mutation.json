@@ -17,7 +17,7 @@
   "DropReducer": "drop a state-channel reducer: `Annotated[T, reducer]` -> `T`",
   "DropTransaction": "control: drop a `tf.transaction` block (instrumentation only)"
  },
- "seconds": 36.747172027999994,
+ "seconds": 45.245659140999976,
  "twins": {
   "core-lost-update": {
    "framework": "core",
@@ -470,8 +470,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -483,8 +483,8 @@
      "failing": 71,
      "kinds": {
       "G-single": 71,
-      "invariant": 71,
-      "outcome-not-serializable": 71
+      "outcome-not-serializable": 71,
+      "invariant": 71
      },
      "first": 1,
      "exhausted": false,
@@ -496,15 +496,15 @@
      "failing": 12,
      "kinds": {
       "G-single": 12,
-      "invariant": 12,
-      "outcome-not-serializable": 12
+      "outcome-not-serializable": 12,
+      "invariant": 12
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.27191559599998527,
+   "seconds": 0.1442900729999792,
    "kinds": [
     "G-single",
     "invariant",
@@ -535,8 +535,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -548,8 +548,8 @@
      "failing": 71,
      "kinds": {
       "G-single": 71,
-      "invariant": 71,
-      "outcome-not-serializable": 71
+      "outcome-not-serializable": 71,
+      "invariant": 71
      },
      "first": 1,
      "exhausted": false,
@@ -561,15 +561,15 @@
      "failing": 12,
      "kinds": {
       "G-single": 12,
-      "invariant": 12,
-      "outcome-not-serializable": 12
+      "outcome-not-serializable": 12,
+      "invariant": 12
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.2631671990000086,
+   "seconds": 0.16467163500004744,
    "kinds": [
     "G-single",
     "invariant",
@@ -622,7 +622,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1011974989999942,
+   "seconds": 0.13879845499997145,
    "kinds": [],
    "families": []
   },
@@ -654,8 +654,8 @@
      "failing": 38,
      "kinds": {
       "G-single": 38,
-      "invariant": 38,
-      "outcome-not-serializable": 38
+      "outcome-not-serializable": 38,
+      "invariant": 38
      },
      "first": 1,
      "exhausted": false,
@@ -667,15 +667,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 2,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.12436257400000272,
+   "seconds": 0.2229742249999731,
    "kinds": [
     "G-single",
     "invariant",
@@ -715,8 +715,8 @@
      "failing": 38,
      "kinds": {
       "G-single": 38,
-      "invariant": 38,
-      "outcome-not-serializable": 38
+      "outcome-not-serializable": 38,
+      "invariant": 38
      },
      "first": 1,
      "exhausted": false,
@@ -728,15 +728,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 2,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.28116441899999245,
+   "seconds": 0.18066263700001173,
    "kinds": [
     "G-single",
     "invariant",
@@ -776,8 +776,8 @@
      "failing": 38,
      "kinds": {
       "G-single": 38,
-      "invariant": 38,
-      "outcome-not-serializable": 38
+      "outcome-not-serializable": 38,
+      "invariant": 38
      },
      "first": 1,
      "exhausted": false,
@@ -789,15 +789,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 2,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.13549588200001494,
+   "seconds": 0.1656422639999846,
    "kinds": [
     "G-single",
     "invariant",
@@ -837,8 +837,8 @@
      "failing": 38,
      "kinds": {
       "G-single": 38,
-      "invariant": 38,
-      "outcome-not-serializable": 38
+      "outcome-not-serializable": 38,
+      "invariant": 38
      },
      "first": 1,
      "exhausted": false,
@@ -850,15 +850,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 2,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.30338162999998985,
+   "seconds": 0.14949309100001074,
    "kinds": [
     "G-single",
     "invariant",
@@ -911,7 +911,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.24527950800001008,
+   "seconds": 0.17595997600000146,
    "kinds": [],
    "families": []
   },
@@ -956,7 +956,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12916473800001427,
+   "seconds": 0.15868971300000112,
    "kinds": [],
    "families": []
   },
@@ -1001,7 +1001,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.4672261380000009,
+   "seconds": 0.23175294600002871,
    "kinds": [],
    "families": []
   },
@@ -1046,7 +1046,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14355646900000352,
+   "seconds": 0.14992572300002394,
    "kinds": [],
    "families": []
   },
@@ -1091,7 +1091,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11743724999999472,
+   "seconds": 0.20464766799995004,
    "kinds": [],
    "families": []
   },
@@ -1136,7 +1136,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.28855947400001014,
+   "seconds": 0.18463158399998747,
    "kinds": [],
    "families": []
   },
@@ -1181,7 +1181,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.22559082000000785,
+   "seconds": 0.14525514199999634,
    "kinds": [],
    "families": []
   },
@@ -1226,7 +1226,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12127284100000679,
+   "seconds": 0.13510593700004847,
    "kinds": [],
    "families": []
   },
@@ -1249,8 +1249,8 @@
      "failing": 1,
      "kinds": {
       "G2": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -1262,8 +1262,8 @@
      "failing": 85,
      "kinds": {
       "G2": 85,
-      "invariant": 85,
-      "outcome-not-serializable": 85
+      "outcome-not-serializable": 85,
+      "invariant": 85
      },
      "first": 1,
      "exhausted": false,
@@ -1275,15 +1275,15 @@
      "failing": 12,
      "kinds": {
       "G2": 12,
-      "invariant": 12,
-      "outcome-not-serializable": 12
+      "outcome-not-serializable": 12,
+      "invariant": 12
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.11600441599998135,
+   "seconds": 0.1477824830000145,
    "kinds": [
     "G2",
     "invariant",
@@ -1314,8 +1314,8 @@
      "failing": 1,
      "kinds": {
       "G2": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -1327,8 +1327,8 @@
      "failing": 85,
      "kinds": {
       "G2": 85,
-      "invariant": 85,
-      "outcome-not-serializable": 85
+      "outcome-not-serializable": 85,
+      "invariant": 85
      },
      "first": 1,
      "exhausted": false,
@@ -1340,15 +1340,15 @@
      "failing": 12,
      "kinds": {
       "G2": 12,
-      "invariant": 12,
-      "outcome-not-serializable": 12
+      "outcome-not-serializable": 12,
+      "invariant": 12
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.13413122899999053,
+   "seconds": 0.28189101200001687,
    "kinds": [
     "G2",
     "invariant",
@@ -1401,7 +1401,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.20146609700000795,
+   "seconds": 0.22309710299998642,
    "kinds": [],
    "families": []
   },
@@ -1432,8 +1432,8 @@
      "schedules": 150,
      "failing": 81,
      "kinds": {
-      "A6-tool-effect-reordering": 81,
-      "invariant": 81
+      "invariant": 81,
+      "A6-tool-effect-reordering": 81
      },
      "first": 2,
      "exhausted": false,
@@ -1444,15 +1444,15 @@
      "schedules": 2,
      "failing": 1,
      "kinds": {
-      "A6-tool-effect-reordering": 1,
-      "invariant": 1
+      "invariant": 1,
+      "A6-tool-effect-reordering": 1
      },
      "first": 2,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.07885229400000071,
+   "seconds": 0.09029352000004565,
    "kinds": [
     "A6-tool-effect-reordering",
     "invariant"
@@ -1512,7 +1512,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08583746200000064,
+   "seconds": 0.13133964300004664,
    "kinds": [
     "duplicate-effect",
     "invariant"
@@ -1563,7 +1563,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08658992099998386,
+   "seconds": 0.09311623899998267,
    "kinds": [],
    "families": []
   },
@@ -1608,7 +1608,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08061556199999131,
+   "seconds": 0.11885246200000665,
    "kinds": [],
    "families": []
   },
@@ -1631,8 +1631,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -1644,8 +1644,8 @@
      "failing": 43,
      "kinds": {
       "G-single": 43,
-      "invariant": 43,
-      "outcome-not-serializable": 43
+      "outcome-not-serializable": 43,
+      "invariant": 43
      },
      "first": 1,
      "exhausted": false,
@@ -1657,15 +1657,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.1336569210000107,
+   "seconds": 0.16273403799999642,
    "kinds": [
     "G-single",
     "invariant",
@@ -1696,8 +1696,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -1709,8 +1709,8 @@
      "failing": 43,
      "kinds": {
       "G-single": 43,
-      "invariant": 43,
-      "outcome-not-serializable": 43
+      "outcome-not-serializable": 43,
+      "invariant": 43
      },
      "first": 1,
      "exhausted": false,
@@ -1722,15 +1722,15 @@
      "failing": 6,
      "kinds": {
       "G-single": 6,
-      "invariant": 6,
-      "outcome-not-serializable": 6
+      "outcome-not-serializable": 6,
+      "invariant": 6
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.16051948499998048,
+   "seconds": 0.16366111700000374,
    "kinds": [
     "G-single",
     "invariant",
@@ -1783,7 +1783,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1216532720000032,
+   "seconds": 0.14837449600003083,
    "kinds": [],
    "families": []
   },
@@ -1828,7 +1828,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.20411809000000858,
+   "seconds": 0.11914090200002647,
    "kinds": [],
    "families": []
   },
@@ -1873,7 +1873,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.10822144600001593,
+   "seconds": 0.12943092200004003,
    "kinds": [],
    "families": []
   },
@@ -1918,7 +1918,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1999085490000141,
+   "seconds": 0.1233768949999785,
    "kinds": [],
    "families": []
   },
@@ -1952,8 +1952,8 @@
      "failing": 95,
      "kinds": {
       "G2": 95,
-      "invariant": 11,
-      "outcome-not-serializable": 11
+      "outcome-not-serializable": 11,
+      "invariant": 11
      },
      "first": 2,
      "exhausted": false,
@@ -1962,18 +1962,18 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 200,
+     "failing": 199,
      "kinds": {
-      "G2": 200,
-      "invariant": 20,
-      "outcome-not-serializable": 20
+      "G2": 199,
+      "outcome-not-serializable": 34,
+      "invariant": 34
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 1.2388171259999865,
+   "seconds": 1.3001646349999874,
    "kinds": [
     "G2",
     "invariant",
@@ -2015,8 +2015,8 @@
      "failing": 95,
      "kinds": {
       "G2": 95,
-      "invariant": 11,
-      "outcome-not-serializable": 11
+      "outcome-not-serializable": 11,
+      "invariant": 11
      },
      "first": 2,
      "exhausted": false,
@@ -2025,18 +2025,18 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 200,
+     "failing": 199,
      "kinds": {
-      "G2": 200,
-      "invariant": 20,
-      "outcome-not-serializable": 20
+      "G2": 199,
+      "outcome-not-serializable": 34,
+      "invariant": 34
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 0.8758509269999877,
+   "seconds": 1.184221492000006,
    "kinds": [
     "G2",
     "invariant",
@@ -2078,8 +2078,8 @@
      "failing": 95,
      "kinds": {
       "G2": 95,
-      "invariant": 11,
-      "outcome-not-serializable": 11
+      "outcome-not-serializable": 11,
+      "invariant": 11
      },
      "first": 2,
      "exhausted": false,
@@ -2088,18 +2088,18 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 200,
+     "failing": 199,
      "kinds": {
-      "G2": 200,
-      "invariant": 20,
-      "outcome-not-serializable": 20
+      "G2": 199,
+      "outcome-not-serializable": 34,
+      "invariant": 34
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 1.2758325319999813,
+   "seconds": 1.1598016279999683,
    "kinds": [
     "G2",
     "invariant",
@@ -2140,12 +2140,12 @@
      "schedules": 150,
      "failing": 109,
      "kinds": {
-      "G1b": 36,
       "G1c": 31,
+      "G1b": 36,
       "G-single": 72,
       "G2": 6,
-      "invariant": 11,
-      "outcome-not-serializable": 11
+      "outcome-not-serializable": 11,
+      "invariant": 11
      },
      "first": 2,
      "exhausted": false,
@@ -2154,19 +2154,19 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 200,
+     "failing": 199,
      "kinds": {
-      "G-single": 180,
-      "G2": 20,
-      "invariant": 20,
-      "outcome-not-serializable": 20
+      "G-single": 165,
+      "G2": 34,
+      "outcome-not-serializable": 34,
+      "invariant": 34
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 1.0833043309999937,
+   "seconds": 1.0507610320000254,
    "kinds": [
     "G-single",
     "G1b",
@@ -2222,7 +2222,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.2637854310000023,
+   "seconds": 0.3910141420000173,
    "kinds": [],
    "families": []
   },
@@ -2267,7 +2267,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.30764557000000536,
+   "seconds": 0.44006038500003797,
    "kinds": [],
    "families": []
   },
@@ -2312,7 +2312,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.6221168579999983,
+   "seconds": 0.43660362000002806,
    "kinds": [],
    "families": []
   },
@@ -2357,7 +2357,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.2743593449999935,
+   "seconds": 0.4589392529999827,
    "kinds": [],
    "families": []
   },
@@ -2402,7 +2402,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.495754302000023,
+   "seconds": 0.3105025080000132,
    "kinds": [],
    "families": []
   },
@@ -2425,8 +2425,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -2451,15 +2451,15 @@
      "failing": 5,
      "kinds": {
       "G-single": 5,
-      "invariant": 3,
-      "outcome-not-serializable": 5
+      "outcome-not-serializable": 5,
+      "invariant": 3
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.1015996849999965,
+   "seconds": 0.12432588199999373,
    "kinds": [
     "G-single",
     "invariant",
@@ -2512,7 +2512,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08636884000000578,
+   "seconds": 0.14261511199998722,
    "kinds": [],
    "families": []
   },
@@ -2557,7 +2557,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.10763322099998618,
+   "seconds": 0.15986891400001468,
    "kinds": [],
    "families": []
   },
@@ -2602,7 +2602,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.09040399200000593,
+   "seconds": 0.12934829099998524,
    "kinds": [],
    "families": []
   },
@@ -2625,8 +2625,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -2638,8 +2638,8 @@
      "failing": 80,
      "kinds": {
       "G-single": 80,
-      "invariant": 80,
-      "outcome-not-serializable": 80
+      "outcome-not-serializable": 80,
+      "invariant": 80
      },
      "first": 2,
      "exhausted": false,
@@ -2651,15 +2651,15 @@
      "failing": 200,
      "kinds": {
       "G-single": 200,
-      "invariant": 200,
-      "outcome-not-serializable": 200
+      "outcome-not-serializable": 200,
+      "invariant": 200
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 4.1843343679999805,
+   "seconds": 5.364433780000013,
    "kinds": [
     "G-single",
     "invariant",
@@ -2690,8 +2690,8 @@
      "failing": 1,
      "kinds": {
       "G-single": 1,
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -2703,8 +2703,8 @@
      "failing": 80,
      "kinds": {
       "G-single": 80,
-      "invariant": 80,
-      "outcome-not-serializable": 80
+      "outcome-not-serializable": 80,
+      "invariant": 80
      },
      "first": 2,
      "exhausted": false,
@@ -2716,15 +2716,15 @@
      "failing": 200,
      "kinds": {
       "G-single": 200,
-      "invariant": 200,
-      "outcome-not-serializable": 200
+      "outcome-not-serializable": 200,
+      "invariant": 200
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 4.6359787739999945,
+   "seconds": 5.313865394999993,
    "kinds": [
     "G-single",
     "invariant",
@@ -2777,7 +2777,7 @@
      "crashes": []
     }
    ],
-   "seconds": 2.7114911410000104,
+   "seconds": 3.2559842590000017,
    "kinds": [],
    "families": []
   },
@@ -2834,7 +2834,7 @@
      ]
     }
    ],
-   "seconds": 0.4354982350000114,
+   "seconds": 0.45007517599998437,
    "kinds": [
     "crash"
    ],
@@ -2883,7 +2883,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.992717239000001,
+   "seconds": 2.0662156849999747,
    "kinds": [],
    "families": []
   },
@@ -2928,7 +2928,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.9008056739999972,
+   "seconds": 2.1504779730000223,
    "kinds": [],
    "families": []
   },
@@ -2973,7 +2973,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1036836689999916,
+   "seconds": 0.15225060699998494,
    "kinds": [],
    "families": []
   },
@@ -3018,7 +3018,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14667117600001234,
+   "seconds": 0.16866458200001944,
    "kinds": [],
    "families": []
   },
@@ -3063,7 +3063,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.18146480100000417,
+   "seconds": 0.16116088799998352,
    "kinds": [],
    "families": []
   },
@@ -3108,7 +3108,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11377667799999358,
+   "seconds": 0.153572252999993,
    "kinds": [],
    "families": []
   },
@@ -3153,7 +3153,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.132941183000014,
+   "seconds": 0.1918321289999767,
    "kinds": [],
    "families": []
   },
@@ -3198,7 +3198,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11662477799998783,
+   "seconds": 0.17908769799998936,
    "kinds": [],
    "families": []
   },
@@ -3243,7 +3243,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.18459177500000123,
+   "seconds": 0.14456220499999972,
    "kinds": [],
    "families": []
   },
@@ -3288,7 +3288,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.17407759099998543,
+   "seconds": 0.16261430300005486,
    "kinds": [],
    "families": []
   },
@@ -3333,7 +3333,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12809914600001093,
+   "seconds": 0.17435436100004154,
    "kinds": [],
    "families": []
   },
@@ -3355,8 +3355,8 @@
      "schedules": 1,
      "failing": 1,
      "kinds": {
-      "invariant": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "invariant": 1
      },
      "first": 1,
      "exhausted": false,
@@ -3367,8 +3367,8 @@
      "schedules": 150,
      "failing": 51,
      "kinds": {
-      "invariant": 51,
-      "outcome-not-serializable": 51
+      "outcome-not-serializable": 51,
+      "invariant": 51
      },
      "first": 1,
      "exhausted": false,
@@ -3379,15 +3379,15 @@
      "schedules": 6,
      "failing": 4,
      "kinds": {
-      "invariant": 4,
-      "outcome-not-serializable": 4
+      "outcome-not-serializable": 4,
+      "invariant": 4
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.1647285490000172,
+   "seconds": 0.19424905900001477,
    "kinds": [
     "invariant",
     "outcome-not-serializable"
@@ -3438,7 +3438,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1055461740000112,
+   "seconds": 0.14637525300003063,
    "kinds": [],
    "families": []
   },
@@ -3483,7 +3483,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.09533042999998997,
+   "seconds": 0.16659284200000002,
    "kinds": [],
    "families": []
   },
@@ -3528,7 +3528,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12893729399999643,
+   "seconds": 0.4014100030000236,
    "kinds": [],
    "families": []
   },
@@ -3573,7 +3573,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.10867921100000899,
+   "seconds": 0.1906945970000038,
    "kinds": [],
    "families": []
   },
@@ -3618,7 +3618,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.13635790300000394,
+   "seconds": 0.156051433000016,
    "kinds": [],
    "families": []
   },
@@ -3640,8 +3640,8 @@
      "schedules": 1,
      "failing": 1,
      "kinds": {
-      "lost-effect": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "lost-effect": 1
      },
      "first": 1,
      "exhausted": false,
@@ -3652,8 +3652,8 @@
      "schedules": 150,
      "failing": 22,
      "kinds": {
-      "lost-effect": 22,
-      "outcome-not-serializable": 22
+      "outcome-not-serializable": 22,
+      "lost-effect": 22
      },
      "first": 1,
      "exhausted": false,
@@ -3664,15 +3664,15 @@
      "schedules": 3,
      "failing": 1,
      "kinds": {
-      "lost-effect": 1,
-      "outcome-not-serializable": 1
+      "outcome-not-serializable": 1,
+      "lost-effect": 1
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.12574176100000045,
+   "seconds": 0.10962473299997555,
    "kinds": [
     "lost-effect",
     "outcome-not-serializable"
@@ -3723,7 +3723,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12174394199999483,
+   "seconds": 0.16415550700003223,
    "kinds": [],
    "families": []
   },
@@ -3768,7 +3768,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.15505034900002101,
+   "seconds": 0.17572314699998515,
    "kinds": [],
    "families": []
   },
@@ -3813,7 +3813,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12868209599997726,
+   "seconds": 0.15951688900003091,
    "kinds": [],
    "families": []
   },
@@ -3870,7 +3870,7 @@
      ]
     }
    ],
-   "seconds": 0.25056828199998904,
+   "seconds": 0.3405812319999768,
    "kinds": [
     "crash"
    ],
@@ -3925,7 +3925,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08878020600002401,
+   "seconds": 0.16128205500001513,
    "kinds": [
     "deadlock"
    ],
@@ -3974,7 +3974,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.20777545300001066,
+   "seconds": 0.18124143900001854,
    "kinds": [],
    "families": []
   },
@@ -4005,8 +4005,8 @@
      "schedules": 150,
      "failing": 39,
      "kinds": {
-      "invariant": 39,
-      "outcome-not-serializable": 39
+      "outcome-not-serializable": 39,
+      "invariant": 39
      },
      "first": 1,
      "exhausted": false,
@@ -4017,15 +4017,15 @@
      "schedules": 5,
      "failing": 3,
      "kinds": {
-      "invariant": 3,
-      "outcome-not-serializable": 3
+      "outcome-not-serializable": 3,
+      "invariant": 3
      },
-     "first": 2,
+     "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.18055745399999523,
+   "seconds": 0.205251206000014,
    "kinds": [
     "invariant",
     "outcome-not-serializable"
@@ -4076,7 +4076,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14450092500001688,
+   "seconds": 0.2237426199999959,
    "kinds": [],
    "families": []
   },
@@ -4121,7 +4121,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1273783729999991,
+   "seconds": 0.22616426100000808,
    "kinds": [],
    "families": []
   },
@@ -4166,7 +4166,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14310148499998832,
+   "seconds": 0.21138119300002245,
    "kinds": [],
    "families": []
   },
@@ -4211,7 +4211,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12012093800001367,
+   "seconds": 0.14362981499999705,
    "kinds": [],
    "families": []
   },
@@ -4256,7 +4256,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.18548565899999403,
+   "seconds": 0.18365502800003242,
    "kinds": [],
    "families": []
   },
@@ -4290,8 +4290,8 @@
      "failing": 85,
      "kinds": {
       "G-single": 85,
-      "invariant": 68,
-      "outcome-not-serializable": 68
+      "outcome-not-serializable": 68,
+      "invariant": 68
      },
      "first": 1,
      "exhausted": false,
@@ -4303,15 +4303,15 @@
      "failing": 32,
      "kinds": {
       "G-single": 32,
-      "invariant": 16,
-      "outcome-not-serializable": 16
+      "outcome-not-serializable": 16,
+      "invariant": 16
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.13667287200001965,
+   "seconds": 0.23472379800000454,
    "kinds": [
     "G-single",
     "invariant",
@@ -4353,8 +4353,8 @@
      "failing": 85,
      "kinds": {
       "G-single": 85,
-      "invariant": 68,
-      "outcome-not-serializable": 68
+      "outcome-not-serializable": 68,
+      "invariant": 68
      },
      "first": 1,
      "exhausted": false,
@@ -4366,15 +4366,15 @@
      "failing": 32,
      "kinds": {
       "G-single": 32,
-      "invariant": 16,
-      "outcome-not-serializable": 16
+      "outcome-not-serializable": 16,
+      "invariant": 16
      },
      "first": 1,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.11310455299999944,
+   "seconds": 0.23152619699999377,
    "kinds": [
     "G-single",
     "invariant",
@@ -4427,7 +4427,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11085271500002136,
+   "seconds": 0.12032759999999598,
    "kinds": [],
    "families": []
   },
@@ -4472,7 +4472,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12863466799998946,
+   "seconds": 0.16720299799999339,
    "kinds": [],
    "families": []
   },
@@ -4523,7 +4523,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1049644439999895,
+   "seconds": 0.23175621600000795,
    "kinds": [
     "invariant"
    ],
@@ -4572,7 +4572,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11372796499998117,
+   "seconds": 0.17373620399996526,
    "kinds": [],
    "families": []
   },
@@ -4617,7 +4617,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.12005318199999238,
+   "seconds": 0.1577187259999846,
    "kinds": [],
    "families": []
   },
@@ -4662,7 +4662,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14297317699998757,
+   "seconds": 0.18864446699996051,
    "kinds": [],
    "families": []
   },
@@ -4693,27 +4693,33 @@
      "schedules": 150,
      "failing": 105,
      "kinds": {
-      "schedule-diverged": 105
+      "crash": 105
      },
      "first": 2,
      "exhausted": false,
-     "crashes": []
+     "crashes": [
+      "KeyError: 'a1'",
+      "KeyError: 'a2'"
+     ]
     },
     {
      "strategy": "dpor",
      "schedules": 19,
      "failing": 9,
      "kinds": {
-      "schedule-diverged": 9
+      "crash": 9
      },
-     "first": 6,
+     "first": 4,
      "exhausted": true,
-     "crashes": []
+     "crashes": [
+      "KeyError: 'a2'",
+      "KeyError: 'a1'"
+     ]
     }
    ],
-   "seconds": 0.09132443000001444,
+   "seconds": 0.28189075199998115,
    "kinds": [
-    "schedule-diverged"
+    "crash"
    ],
    "families": [
     "crash"
@@ -4760,7 +4766,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.1055104520000043,
+   "seconds": 0.14079954499999303,
    "kinds": [],
    "families": []
   },
@@ -4805,7 +4811,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.13298047600000018,
+   "seconds": 0.14837088200005155,
    "kinds": [],
    "families": []
   },
@@ -4850,7 +4856,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14598686200000088,
+   "seconds": 0.14198893299999327,
    "kinds": [],
    "families": []
   },
@@ -4895,7 +4901,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.09771307700000875,
+   "seconds": 0.15204665499999237,
    "kinds": [],
    "families": []
   },
@@ -4917,9 +4923,9 @@
      "schedules": 1,
      "failing": 1,
      "kinds": {
-      "budget-overdraw": 1,
       "G-single": 1,
-      "budget-mismatch": 1
+      "budget-mismatch": 1,
+      "budget-overdraw": 1
      },
      "first": 1,
      "exhausted": false,
@@ -4930,9 +4936,9 @@
      "schedules": 150,
      "failing": 125,
      "kinds": {
-      "budget-overdraw": 125,
       "G-single": 125,
-      "budget-mismatch": 125
+      "budget-mismatch": 125,
+      "budget-overdraw": 125
      },
      "first": 1,
      "exhausted": false,
@@ -4941,18 +4947,18 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 200,
+     "failing": 198,
      "kinds": {
-      "budget-overdraw": 200,
-      "G-single": 200,
-      "budget-mismatch": 200
+      "G-single": 198,
+      "budget-mismatch": 198,
+      "budget-overdraw": 198
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 0.358060260000002,
+   "seconds": 0.4352374549999922,
    "kinds": [
     "G-single",
     "budget-mismatch",
@@ -5004,7 +5010,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.11089478900001382,
+   "seconds": 0.2095659869999622,
    "kinds": [],
    "families": []
   },
@@ -5049,7 +5055,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.25349422900001173,
+   "seconds": 0.21318450499995834,
    "kinds": [],
    "families": []
   },
@@ -5094,7 +5100,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.08043612999998118,
+   "seconds": 0.15957536999997046,
    "kinds": [],
    "families": []
   },
@@ -5139,7 +5145,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.09779986700002041,
+   "seconds": 0.2659198099999571,
    "kinds": [],
    "families": []
   },
@@ -5184,7 +5190,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.09038912300002266,
+   "seconds": 0.09127661600001602,
    "kinds": [],
    "families": []
   },
@@ -5233,7 +5239,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.06539620000000923,
+   "seconds": 0.13572481699998207,
    "kinds": [
     "rpc-response-after-cancel"
    ],
@@ -5282,7 +5288,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.13564587199999778,
+   "seconds": 0.1293017009999744,
    "kinds": [],
    "families": []
   },
@@ -5331,7 +5337,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.14208644999999365,
+   "seconds": 0.09856062300002577,
    "kinds": [
     "rpc-response-after-cancel"
    ],
@@ -5380,7 +5386,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.0717213460000039,
+   "seconds": 0.11606018700001641,
    "kinds": [],
    "families": []
   },
@@ -5425,7 +5431,7 @@
      "crashes": []
     }
    ],
-   "seconds": 3.063848235999984,
+   "seconds": 4.31799334699997,
    "kinds": [],
    "families": []
   },
@@ -5478,7 +5484,7 @@
      "crashes": []
     }
    ],
-   "seconds": 2.5480052230000183,
+   "seconds": 2.8833667799999603,
    "kinds": [
     "G-single",
     "invariant"
@@ -5538,7 +5544,7 @@
      "crashes": []
     }
    ],
-   "seconds": 2.108352308999997,
+   "seconds": 1.3054660619999936,
    "kinds": [
     "G-single",
     "invariant"
@@ -5589,7 +5595,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.6058448240000018,
+   "seconds": 0.7975438189999977,
    "kinds": [],
    "families": []
   },
@@ -5643,7 +5649,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.5860279690000141,
+   "seconds": 0.7606358150000005,
    "kinds": [
     "G-single",
     "invariant"
@@ -5700,7 +5706,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.6003874430000167,
+   "seconds": 0.750104384999986,
    "kinds": [
     "invariant"
    ],
@@ -5749,7 +5755,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.8258280519999914,
+   "seconds": 0.7314562970000225,
    "kinds": [],
    "families": []
   },
@@ -5800,7 +5806,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.7946146470000031,
+   "seconds": 0.8564646849999917,
    "kinds": [
     "invariant"
    ],
@@ -5855,7 +5861,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.4785280309999962,
+   "seconds": 3.4408425600000214,
    "kinds": [
     "invariant"
    ],
@@ -5899,14 +5905,16 @@
     {
      "strategy": "dpor",
      "schedules": 200,
-     "failing": 0,
-     "kinds": {},
-     "first": null,
+     "failing": 200,
+     "kinds": {
+      "invariant": 200
+     },
+     "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 3.1298643469999945,
+   "seconds": 3.9266036990000543,
    "kinds": [
     "invariant"
    ],
@@ -5955,7 +5963,7 @@
      "crashes": []
     }
    ],
-   "seconds": 2.4803964170000086,
+   "seconds": 3.0321105349999584,
    "kinds": [],
    "families": []
   },
@@ -6000,7 +6008,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.1006548180000095,
+   "seconds": 2.3708706439999787,
    "kinds": [],
    "families": []
   },
@@ -6045,7 +6053,7 @@
      "crashes": []
     }
    ],
-   "seconds": 3.063568959999998,
+   "seconds": 3.8312449629999605,
    "kinds": [],
    "families": []
   },
@@ -6090,7 +6098,7 @@
      "crashes": []
     }
    ],
-   "seconds": 2.5702823569999964,
+   "seconds": 3.7612811770000008,
    "kinds": [],
    "families": []
   },
@@ -6112,42 +6120,49 @@
      "schedules": 1,
      "failing": 1,
      "kinds": {
-      "schedule-diverged": 1,
+      "crash": 1,
       "invariant": 1
      },
      "first": 1,
      "exhausted": false,
-     "crashes": []
+     "crashes": [
+      "KeyError: 'second'"
+     ]
     },
     {
      "strategy": "pos",
      "schedules": 150,
      "failing": 150,
      "kinds": {
-      "schedule-diverged": 150,
+      "crash": 150,
       "invariant": 83
      },
      "first": 1,
      "exhausted": false,
-     "crashes": []
+     "crashes": [
+      "KeyError: 'first'",
+      "KeyError: 'second'"
+     ]
     },
     {
      "strategy": "dpor",
      "schedules": 200,
      "failing": 200,
      "kinds": {
-      "schedule-diverged": 200,
+      "crash": 200,
       "invariant": 200
      },
      "first": 1,
      "exhausted": false,
-     "crashes": []
+     "crashes": [
+      "KeyError: 'second'"
+     ]
     }
    ],
-   "seconds": 3.10832396699999,
+   "seconds": 3.8618307590000427,
    "kinds": [
-    "invariant",
-    "schedule-diverged"
+    "crash",
+    "invariant"
    ],
    "families": [
     "crash",
@@ -6204,7 +6219,7 @@
      "crashes": []
     }
    ],
-   "seconds": 3.4158355200000017,
+   "seconds": 4.416813281000032,
    "kinds": [
     "G-single",
     "invariant"
@@ -6264,7 +6279,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.303132746000017,
+   "seconds": 2.6386053619999643,
    "kinds": [
     "G-single",
     "invariant"
@@ -6314,17 +6329,17 @@
     {
      "strategy": "dpor",
      "schedules": 69,
-     "failing": 51,
+     "failing": 47,
      "kinds": {
-      "G-single": 51,
-      "invariant": 51
+      "G-single": 47,
+      "invariant": 47
      },
-     "first": 1,
+     "first": 6,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.5583902710000075,
+   "seconds": 0.8706357279999679,
    "kinds": [
     "G-single",
     "invariant"
@@ -6371,7 +6386,7 @@
     },
     {
      "strategy": "dpor",
-     "schedules": 6,
+     "schedules": 7,
      "failing": 5,
      "kinds": {
       "invariant": 5
@@ -6381,7 +6396,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.512065199999995,
+   "seconds": 0.535256956000012,
    "kinds": [
     "invariant"
    ],
@@ -6439,7 +6454,7 @@
      "crashes": []
     }
    ],
-   "seconds": 1.3031441249999887,
+   "seconds": 2.0353946299999848,
    "kinds": [
     "G-single",
     "invariant"
@@ -6491,15 +6506,15 @@
      "schedules": 200,
      "failing": 200,
      "kinds": {
-      "G-single": 54,
-      "invariant": 200
+      "invariant": 200,
+      "G-single": 44
      },
      "first": 1,
      "exhausted": false,
      "crashes": []
     }
    ],
-   "seconds": 1.6914379509999833,
+   "seconds": 2.1656248709999772,
    "kinds": [
     "G-single",
     "invariant"
@@ -6550,7 +6565,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.5653171669999892,
+   "seconds": 0.8953711659999612,
    "kinds": [],
    "families": []
   },
@@ -6595,7 +6610,7 @@
      "crashes": []
     }
    ],
-   "seconds": 0.5616531930000122,
+   "seconds": 0.7393694369999935,
    "kinds": [],
    "families": []
   },
@@ -6639,12 +6654,12 @@
      "kinds": {
       "invariant": 6
      },
-     "first": 3,
+     "first": 4,
      "exhausted": true,
      "crashes": []
     }
    ],
-   "seconds": 0.7019050179999908,
+   "seconds": 1.1928466049999997,
    "kinds": [
     "invariant"
    ],
