@@ -14,6 +14,7 @@ MODULES = {
     "openai-agents": "agents",
     "agent-framework": "agent_framework",
     "crewai": "crewai",
+    "adk": "google.adk",
 }
 
 
@@ -57,3 +58,12 @@ def test_merge_later_runs_win(tmp_path: Path) -> None:
     assert evaluate.main(["--merge", str(first), str(second), "--markdown", str(out)]) == 0
     text = out.read_text()
     assert text.index("core-lost-update") < text.index("core-write-skew")
+
+
+def test_gate_levels_change_what_is_found() -> None:
+    entry = by_id("core-lost-update")
+    llm_only = evaluate.evaluate_cell(entry, "random@llm", seeds=2, schedules=20, twins=False)
+    assert llm_only.found == 2  # the think step alone interleaves the two agents
+    reorder = by_id("core-refund-before-cancel")
+    cell = evaluate.evaluate_cell(reorder, "random@llm", seeds=2, schedules=20, twins=False)
+    assert cell.found == 0  # no gate between the two tool calls without tool gates

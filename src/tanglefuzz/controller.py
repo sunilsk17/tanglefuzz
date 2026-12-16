@@ -14,7 +14,7 @@ import random
 import time
 import uuid
 import weakref
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Callable, Coroutine, Iterable, Iterator
 from contextvars import ContextVar
 from typing import Any, Protocol
 
@@ -67,9 +67,41 @@ def current() -> ControllerBase | None:
     return None
 
 
+# Gate kinds that only_gates() may switch off. Thread starts, blocking waits and crash
+# points are infrastructure and always stay on.
+OPTIONAL_GATES = frozenset(
+    {
+        GateKind.LLM_DELIVER,
+        GateKind.TOOL_START,
+        GateKind.TOOL_COMMIT,
+        GateKind.STATE_READ,
+        GateKind.STATE_WRITE,
+        GateKind.PERSIST_WRITE,
+        GateKind.ROUTE,
+    }
+)
+_disabled_gates: frozenset[GateKind] = frozenset()
+
+
+@contextlib.contextmanager
+def only_gates(kinds: Iterable[GateKind | str]) -> Iterator[None]:
+    """Make every optional gate kind not in ``kinds`` a no-op (not a scheduling point)
+    while the block runs: the gate-granularity ablation. Recording is unaffected."""
+    global _disabled_gates
+    keep = {GateKind(k) for k in kinds}
+    previous = _disabled_gates
+    _disabled_gates = OPTIONAL_GATES - keep
+    try:
+        yield
+    finally:
+        _disabled_gates = previous
+
+
 async def gate(kind: GateKind, key: str | None = None, **detail: Any) -> None:
     """Park the calling task until the controller releases it. A no-op outside a run,
     so instrumented code also works normally."""
+    if kind in _disabled_gates:
+        return
     controller = current()
     if controller is not None:
         await controller.gate(kind, key, **detail)
@@ -79,6 +111,8 @@ def gate_sync(kind: GateKind, key: str | None = None, **detail: Any) -> None:
     """The gate for synchronous code. In thread mode the calling thread parks until the
     controller picks this event; in asyncio mode (where sync code cannot park) and
     outside a run it is a no-op."""
+    if kind in _disabled_gates:
+        return
     controller = current()
     if controller is not None:
         controller.gate_sync(kind, key, **detail)

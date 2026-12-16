@@ -16,12 +16,13 @@ LG = "tests.adapters.lg_programs"
 OA = "tests.adapters.oa_programs"
 MAF = "tests.adapters.maf_programs"
 CREW = "tests.adapters.crew_programs"
+ADK = "tests.adapters.adk_programs"
 
 
 @dataclass(frozen=True)
 class Entry:
     id: str
-    framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "crewai"
+    framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "adk", "crewai"
     anomaly: str  # the class from docs/SCOPE.md section 8
     bug: str  # module:function
     kinds: frozenset[str]  # any of these in a schedule's violations = bug found
@@ -236,6 +237,15 @@ ENTRIES: tuple[Entry, ...] = (
         source="langgraph#9676 / #8115",
         block_timeout=5,
     ),
+    Entry(
+        "lg-sync-durability-order",
+        "langgraph",
+        "persistence order",
+        f"{LG}:sync_durability_write_order",
+        _k("invariant"),
+        source="langgraph#8039",
+        block_timeout=5,
+    ),
     # --- OpenAI Agents SDK ---------------------------------------------------------
     Entry(
         "oa-tool-order",
@@ -300,6 +310,57 @@ ENTRIES: tuple[Entry, ...] = (
         _k("invariant"),
         "bench.programs.maf:stale_fan_in_twin",
         source="agent-framework#9849 shape",
+    ),
+    # --- Google ADK ---------------------------------------------------------------
+    Entry(
+        "adk-deleted-key",
+        "adk",
+        "lost delete (state merge)",
+        f"{ADK}:deleted_key_returns",
+        _k("invariant"),
+        source="adk-python#7661",
+    ),
+    Entry(
+        "adk-scalar-merge",
+        "adk",
+        "lost update (state merge)",
+        f"{ADK}:serialized_scalar_writes",
+        _k("invariant"),
+        source="scalar variant of #7661 (FINDINGS A2)",
+    ),
+    Entry(
+        "adk-abort-finished-call",
+        "adk",
+        "lost effect on abort",
+        f"{ADK}:abort_keeps_finished_call",
+        _k("invariant"),
+        source="adk-python#7958",
+    ),
+    Entry(
+        "adk-tool-order",
+        "adk",
+        "tool-effect reordering",
+        f"{ADK}:tool_reordering",
+        _k("A6-tool-effect-reordering"),
+        checks="all",
+        source="parallel function calls",
+    ),
+    Entry(
+        "adk-tool-counter",
+        "adk",
+        "lost update",
+        f"{ADK}:parallel_tool_counter",
+        _k("invariant"),
+        f"{ADK}:parallel_tool_counter_twin",
+        source="shared session.state",
+    ),
+    Entry(
+        "adk-parallel-agents",
+        "adk",
+        "lost update",
+        f"{ADK}:parallel_agents_counter",
+        _k("invariant"),
+        source="ParallelAgent shared state (documented last-writer-wins)",
     ),
     # --- CrewAI ------------------------------------------------------------------
     Entry(

@@ -19,6 +19,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
 import json
 import statistics
@@ -44,6 +45,14 @@ STRATEGIES: dict[str, tuple[str, dict[str, Any]]] = {
 ABLATIONS: dict[str, tuple[str, dict[str, Any]]] = {
     "pct-d2-k100": ("pct", {"depth": 2, "max_steps": 100}),
     "pct-d3-k100": ("pct", {"depth": 3, "max_steps": 100}),
+}
+
+
+# Gate-granularity levels for RQ5: a strategy name may end in "@level".
+GATE_LEVELS: dict[str, tuple[str, ...]] = {
+    "llm": ("llm.deliver",),
+    "tools": ("llm.deliver", "tool.start", "tool.commit"),
+    "state": ("llm.deliver", "tool.start", "tool.commit", "state.read", "state.write"),
 }
 
 
@@ -91,12 +100,18 @@ def _checks(entry: Entry) -> tuple[checkers.Checker, ...]:
 def evaluate_cell(
     entry: Entry, strategy: str, *, seeds: int, schedules: int, twins: bool = True
 ) -> Cell:
-    name, options = {**STRATEGIES, **ABLATIONS}[strategy]
+    known, _, level = strategy.partition("@")
+    name, options = {**STRATEGIES, **ABLATIONS}[known]
+    kept = GATE_LEVELS[level] if level else None
     bug = load(entry.bug)
     twin = load(entry.twin) if twins and entry.twin else None
     timeout = entry.block_timeout or 10.0
 
     def run(program: Any, base: int) -> tf.Report:
+        with tf.only_gates(kept) if kept is not None else contextlib.nullcontext():
+            return explore(program, base)
+
+    def explore(program: Any, base: int) -> tf.Report:
         return tf.explore(
             program,
             strategy=tf.make_strategy(name, **options),

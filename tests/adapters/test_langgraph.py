@@ -92,3 +92,10 @@ def test_9676_parallel_node_reruns_after_hitl_resume() -> None:
     assert kinds(report) == {"G-single"}
     # without race points, put_writes is atomic between scheduling points: clean
     assert tf.explore(p.hitl_parallel_exit_no_race_points, strategy="pos", schedules=20).ok
+
+
+def test_sync_durability_does_not_order_writes() -> None:
+    assert tf.explore(p.sync_durability_write_order, strategy="fifo", schedules=3).ok
+    report = tf.explore(p.sync_durability_write_order, strategy="pos", schedules=30)
+    assert "stored before 1 write(s) of its parent" in str(report.failures[0].violations)
+    assert report.failures[0].deterministic is True

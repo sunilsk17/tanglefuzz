@@ -296,3 +296,47 @@ def hitl_parallel_async(env: tf.Env) -> None:
 
 def hitl_parallel_exit_no_race_points(env: tf.Env) -> None:
     _hitl_parallel(env, "exit", races=False)
+
+
+# --- LangGraph #8039: durability="sync" does not order put_writes before put ---------
+
+
+class _Done(TypedDict, total=False):
+    done: Annotated[list[str], operator.add]
+
+
+def sync_durability_write_order(env: tf.Env) -> None:
+    """#8039: with ``durability="sync"`` the loop waits for the checkpoint ``put`` of
+    each step but not for the step's ``put_writes``; both go to the background pool, so
+    checkpoint N+1 can be stored before the task writes recorded against checkpoint N."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    log: list[tuple[str, str, str | None]] = []
+
+    class LoggingSaver(InMemorySaver):
+        def put(self, config: Any, checkpoint: Any, metadata: Any, new_versions: Any) -> Any:
+            out = super().put(config, checkpoint, metadata, new_versions)
+            log.append(("put", checkpoint["id"], config["configurable"].get("checkpoint_id")))
+            return out
+
+        def put_writes(self, config: Any, writes: Any, task_id: str, task_path: str = "") -> None:
+            super().put_writes(config, writes, task_id, task_path)
+            log.append(("writes", config["configurable"]["checkpoint_id"], task_id))
+
+    builder = StateGraph(_Done)
+    for name in ("a", "b", "c"):
+        builder.add_node(name, (lambda n: lambda state: {"done": [n]})(name))
+    builder.add_edge(START, "a")
+    builder.add_edge(START, "b")
+    builder.add_edge("a", "c")
+    builder.add_edge("b", "c")
+    builder.add_edge("c", END)
+    graph = builder.compile(checkpointer=tlg.gate_checkpointer(LoggingSaver()))
+    graph.invoke({}, {"configurable": {"thread_id": "t"}}, durability="sync")
+    for i, (kind, checkpoint_id, parent) in enumerate(log):
+        if kind == "put" and parent:
+            late = sum(1 for k, c, _ in log[i + 1 :] if k == "writes" and c == parent)
+            env.invariant(
+                late == 0,
+                f"checkpoint {checkpoint_id[-6:]} stored before {late} write(s) of its parent",
+            )

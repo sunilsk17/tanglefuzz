@@ -16,6 +16,7 @@ from tanglefuzz.controller import (
     current,
     gate,
     gate_sync,
+    only_gates,
     transaction,
 )
 from tanglefuzz.events import Event, GateKind, History, Op, OpType
@@ -64,6 +65,7 @@ __all__ = [
     "gate",
     "gate_sync",
     "make_strategy",
+    "only_gates",
     "replay",
     "run_schedule",
     "transaction",
