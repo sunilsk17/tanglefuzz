@@ -33,6 +33,7 @@ async def lost_update(env: tf.Env) -> None:
             await state.set("items", items + 1)
 
     await asyncio.gather(agent("a"), agent("b"))
+    env.outcome(state.snapshot())
     env.invariant(state.snapshot()["items"] == 2, f"items={state.snapshot()['items']}")
 
 
@@ -48,6 +49,7 @@ async def lost_update_twin(env: tf.Env) -> None:
                 await state.set("items", items + 1)
 
     await asyncio.gather(agent("a"), agent("b"))
+    env.outcome(state.snapshot())
     env.invariant(state.snapshot()["items"] == 2, f"items={state.snapshot()['items']}")
 
 
@@ -75,6 +77,8 @@ async def read_skew(env: tf.Env) -> None:
             seen.append(checking + savings)
 
     await asyncio.gather(transfer(), report())
+    env.observe("state", state.snapshot())
+    env.observe("seen", seen)
     env.invariant(seen == [100], f"report saw total {seen[0]}")
 
 
@@ -100,6 +104,8 @@ async def read_skew_twin(env: tf.Env) -> None:
                 seen.append(checking + savings)
 
     await asyncio.gather(transfer(), report())
+    env.observe("state", state.snapshot())
+    env.observe("seen", seen)
     env.invariant(seen == [100], f"report saw total {seen[0]}")
 
 
@@ -118,6 +124,7 @@ async def write_skew(env: tf.Env) -> None:
 
     await asyncio.gather(agent("alice", "bob"), agent("bob", "alice"))
     snap = state.snapshot()
+    env.outcome(snap)
     env.invariant(snap["alice"] or snap["bob"], f"nobody on call: {snap}")
 
 
@@ -134,6 +141,7 @@ async def write_skew_twin(env: tf.Env) -> None:
 
     await asyncio.gather(agent("alice", "bob"), agent("bob", "alice"))
     snap = state.snapshot()
+    env.outcome(snap)
     env.invariant(snap["alice"] or snap["bob"], f"nobody on call: {snap}")
 
 
@@ -156,6 +164,7 @@ async def refund_before_cancel(env: tf.Env) -> None:
     await asyncio.gather(
         *(_tool(env, cid, name, i, effects) for i, (cid, name) in enumerate(calls))
     )
+    env.outcome(effects)
     env.invariant(effects == ["cancel_order", "refund"], f"effects ran as {effects}")
 
 
@@ -164,6 +173,7 @@ async def refund_before_cancel_twin(env: tf.Env) -> None:
     calls = [("call_0", "cancel_order"), ("call_1", "refund")]
     for i, (cid, name) in enumerate(calls):
         await _tool(env, cid, name, i, effects)
+    env.outcome(effects)
     env.invariant(effects == ["cancel_order", "refund"], f"effects ran as {effects}")
 
 
@@ -201,12 +211,14 @@ async def _retrying_agent(env: tf.Env, seen: set[str] | None) -> list[str]:
 async def retry_double_charge(env: tf.Env) -> None:
     """A tool call times out after its effect happened; the agent retries it."""
     ledger = await _retrying_agent(env, None)
+    env.outcome(ledger)
     env.invariant(ledger == ["charge"], f"charged {len(ledger)} times")
 
 
 async def retry_double_charge_twin(env: tf.Env) -> None:
     """Same, with an idempotency key."""
     ledger = await _retrying_agent(env, set())
+    env.outcome(ledger)
     env.invariant(ledger == ["charge"], f"charged {len(ledger)} times")
 
 
@@ -226,6 +238,8 @@ async def handoff_race(env: tf.Env) -> None:
                 worked.append(name)
 
     await asyncio.gather(agent("triage-a"), agent("triage-b"))
+    env.observe("state", state.snapshot())
+    env.observe("worked", worked)
     env.invariant(len(worked) == 1, f"ticket worked by {worked}")
 
 
@@ -246,6 +260,8 @@ async def handoff_race_twin(env: tf.Env) -> None:
             worked.append(name)
 
     await asyncio.gather(agent("triage-a"), agent("triage-b"))
+    env.observe("state", state.snapshot())
+    env.observe("worked", worked)
     env.invariant(len(worked) == 1, f"ticket worked by {worked}")
 
 
@@ -280,6 +296,8 @@ async def _step_with_crash(env: tf.Env, *, persist_first: bool) -> None:
         await send_invoice()
     ctl.snapshot_taken()
     ctl.persisted("step-1")
+    env.observe("effects", effects)
+    env.observe("records", sorted(records))
     env.invariant(effects == ["invoice"], f"invoice sent {len(effects)} times")
 
 
@@ -324,6 +342,7 @@ async def _overdraw(env: tf.Env, *, locked: bool) -> None:
 
     await asyncio.gather(reserver(), planner())
     total = state.snapshot()["spent"] + state.snapshot()["reserved"]
+    env.outcome(state.snapshot())
     env.invariant(total <= PLAN, f"spent+reserved={total} > budget {PLAN}")
 
 
@@ -371,6 +390,7 @@ async def _summarize_thread(env: tf.Env, *, locked: bool) -> None:
 
     await asyncio.gather(summarizer(), user())
     msgs = state.snapshot()["messages"]
+    env.outcome(state.snapshot())
     env.invariant(
         "order #7 is wrong" in msgs or msgs == ("summary of 2",), f"user message lost: {msgs}"
     )
@@ -409,6 +429,7 @@ async def _noisy(env: tf.Env, *, locked: bool) -> None:
         *(noise(i) for i in range(2)), bump("a"), *(noise(i) for i in (2, 3)), bump("b")
     )
     n = state.snapshot()["credits"]
+    env.outcome(state.snapshot())
     env.invariant(n == 2, f"credits={n}")
 
 
@@ -458,6 +479,8 @@ async def _approval(env: tf.Env, *, recheck: bool) -> None:
 
     await approver()
     await asyncio.gather(executor(), revoker())
+    env.observe("state", state.snapshot())
+    env.observe("executed", executed)
     env.invariant(all(executed), "wire transfer ran after its approval was revoked")
 
 
@@ -507,6 +530,9 @@ async def _cancelled_turn(env: tf.Env, *, shield: bool) -> None:
     ctl.snapshot_taken()
     for call in sorted(records):
         ctl.persisted(call)
+    ran = [op.key for op in env.history if op.f == "tool" and op.type is tf.OpType.OK]
+    env.observe("effects", ran)
+    env.observe("records", sorted(records))
 
 
 async def cancel_lost_effect(env: tf.Env) -> None:
@@ -550,6 +576,8 @@ async def _fan_in(env: tf.Env, *, signal_last: bool) -> None:
             seen.extend([await state.get("a"), await state.get("b")])
 
     await asyncio.gather(worker("a"), worker("b"), join())
+    env.observe("state", state.snapshot())
+    env.observe("seen", seen)
     env.invariant(None not in seen, f"join read {seen}")
 
 
@@ -581,6 +609,7 @@ async def _remember(env: tf.Env, *, locked: bool) -> None:
 
     await asyncio.gather(agent("a"), agent("b"))
     facts = state.snapshot()["facts"]
+    env.outcome(state.snapshot())
     env.invariant(len(facts) == 1, f"memory holds {facts}")
 
 

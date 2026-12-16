@@ -25,6 +25,7 @@ from tanglefuzz.events import Event, GateKind, History, Op, OpType
 from tanglefuzz.explore import Env, Report, ScheduleResult, explore, replay, run_schedule
 from tanglefuzz.objects import Budget, SharedState
 from tanglefuzz.search import DPOR, Cover, Coverage
+from tanglefuzz.serial import OutcomeOracle, Serial, unit
 from tanglefuzz.strategies import (
     PCT,
     POS,
@@ -54,11 +55,13 @@ __all__ = [
     "History",
     "Op",
     "OpType",
+    "OutcomeOracle",
     "RandomWalk",
     "Replay",
     "Report",
     "ScheduleDiverged",
     "ScheduleResult",
+    "Serial",
     "SharedState",
     "StepLimitExceeded",
     "Strategy",
@@ -78,4 +81,5 @@ __all__ = [
     "session",
     "tenant",
     "transaction",
+    "unit",
 ]

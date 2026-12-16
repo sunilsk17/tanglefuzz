@@ -68,3 +68,14 @@ def test_gate_levels_change_what_is_found() -> None:
     reorder = by_id("core-refund-before-cancel")
     cell = evaluate.evaluate_cell(reorder, "random@llm", seeds=2, schedules=20, twins=False)
     assert cell.found == 0  # no gate between the two tool calls without tool gates
+
+
+def test_outcome_eval_on_core_lost_update() -> None:
+    from bench import outcome_eval
+
+    row = outcome_eval.evaluate_entry(
+        by_id("core-lost-update"), seeds=1, schedules=10, strategy="pos"
+    )
+    assert row is not None
+    assert (row.found, row.twin_fp, row.units) == (1, 0, 2)
+    assert "Oracle found 1/1 bugs" in outcome_eval.markdown([row], [], 1, 10)

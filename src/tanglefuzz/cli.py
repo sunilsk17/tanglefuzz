@@ -17,8 +17,17 @@ from typing import Any
 
 from tanglefuzz._version import __version__
 from tanglefuzz.checkers import ALL_CHECKS, DEFAULT_CHECKS, Checker
-from tanglefuzz.explore import Program, explore, load_schedule, replay, resolve_target
+from tanglefuzz.explore import (
+    Program,
+    explore,
+    load_schedule,
+    replay,
+    resolve_target,
+    with_outcome_check,
+)
 from tanglefuzz.shrink import result_from_file, shrink, write_repro
+
+_OUTCOME_HELP = "also check the declared outcome against the serial outcomes (env.outcome)"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -45,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-steps", type=int, default=10_000)
     run.add_argument("--all-failures", action="store_true", help="do not stop at the first")
     run.add_argument("--check-order", action="store_true", help="also check tool-effect order")
+    run.add_argument("--outcome-check", action="store_true", help=_OUTCOME_HELP)
     run.add_argument("--out", type=Path, default=Path("runs"), help="where schedule files go")
     run.add_argument("--shrink", action="store_true", help="shrink each failure before saving")
     run.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
@@ -53,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep.add_argument("schedule", type=Path)
     rep.add_argument("--target", help="override the target stored in the schedule file")
     rep.add_argument("--check-order", action="store_true")
+    rep.add_argument("--outcome-check", action="store_true", help=_OUTCOME_HELP)
     rep.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
 
     shr = sub.add_parser("shrink", help="minimise the preemptions of a saved failure")
@@ -60,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     shr.add_argument("-o", "--out", type=Path, help="default: <schedule>.shrunk.json")
     shr.add_argument("--target")
     shr.add_argument("--check-order", action="store_true")
+    shr.add_argument("--outcome-check", action="store_true", help=_OUTCOME_HELP)
     shr.add_argument("--max-runs", type=int, default=200)
     shr.add_argument("--block-timeout", type=float, default=10.0, help="thread mode only")
 
@@ -95,11 +107,17 @@ def _schedule(path: Path) -> dict[str, Any]:
 
 
 def _checks(
-    args: argparse.Namespace, options: dict[str, object] | None = None
+    args: argparse.Namespace,
+    options: dict[str, object] | None = None,
+    program: Program | None = None,
 ) -> tuple[Checker, ...]:
+    checks = DEFAULT_CHECKS
     if getattr(args, "check_order", False) or (options or {}).get("checks") == "all":
-        return ALL_CHECKS
-    return DEFAULT_CHECKS
+        checks = ALL_CHECKS
+    outcome = getattr(args, "outcome_check", False) or bool((options or {}).get("outcome_check"))
+    if program is not None and outcome:
+        return with_outcome_check(program, checks, True, block_timeout=args.block_timeout)
+    return checks
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -112,7 +130,7 @@ def _run(args: argparse.Namespace) -> int:
         strategy=args.strategy,
         schedules=args.schedules,
         seed=args.seed,
-        checks=_checks(args),
+        checks=_checks(args, program=program),
         max_steps=args.max_steps,
         stop_after=None if args.all_failures else 1,
         block_timeout=args.block_timeout,
@@ -123,11 +141,13 @@ def _run(args: argparse.Namespace) -> int:
         failure.target = args.target
         if args.check_order:
             failure.options["checks"] = "all"
+        if args.outcome_check:
+            failure.options["outcome_check"] = True
         if args.shrink:
             shrunk = shrink(
                 program,
                 failure,
-                checks=_checks(args),
+                checks=_checks(args, program=program),
                 max_steps=args.max_steps,
                 block_timeout=args.block_timeout,
             )
@@ -147,11 +167,12 @@ def _replay(args: argparse.Namespace) -> int:
     if not target:
         print("schedule file has no target; pass --target module:function", file=sys.stderr)
         return 2
+    program = _target(target)
     result = replay(
-        _target(target),
+        program,
         data["choices"],
         seed=data.get("seed", 0),
-        checks=_checks(args, data.get("options")),
+        checks=_checks(args, data.get("options"), program),
         block_timeout=args.block_timeout,
     )
     print(result.describe())
@@ -166,10 +187,11 @@ def _shrink(args: argparse.Namespace) -> int:
         print("schedule file has no target; pass --target module:function", file=sys.stderr)
         return 2
     failure.target = target
+    program = _target(target)
     shrunk = shrink(
-        _target(target),
+        program,
         failure,
-        checks=_checks(args, failure.options),
+        checks=_checks(args, failure.options, program),
         max_runs=args.max_runs,
         block_timeout=args.block_timeout,
     )
