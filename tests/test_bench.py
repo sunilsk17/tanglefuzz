@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+from pathlib import Path
 
 import pytest
 
@@ -34,3 +35,15 @@ def test_markdown_table() -> None:
     text = evaluate.markdown([cell], {"x": "cannot import: y"}, 1, 2)
     assert "| core-lost-update | 100% / 1.0 / 100% | 0% |" in text
     assert "Skipped: x (cannot import: y)" in text
+
+
+def test_merge_later_runs_win(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.json", tmp_path / "b.json"
+    evaluate.main(["--only", "core-lost-update", "--seeds", "1", "--schedules", "2",
+                   "--strategies", "fifo", "--json", str(first)])  # fmt: skip
+    evaluate.main(["--only", "core-write-skew", "--seeds", "1", "--schedules", "2",
+                   "--strategies", "fifo", "--json", str(second)])  # fmt: skip
+    out = tmp_path / "m.md"
+    assert evaluate.main(["--merge", str(first), str(second), "--markdown", str(out)]) == 0
+    text = out.read_text()
+    assert text.index("core-lost-update") < text.index("core-write-skew")

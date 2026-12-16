@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from typing import Any
 
 import tanglefuzz as tf
 from tanglefuzz.events import GateKind
@@ -335,3 +336,256 @@ async def long_plan_overdraw(env: tf.Env) -> None:
 
 async def long_plan_overdraw_twin(env: tf.Env) -> None:
     await _overdraw(env, locked=True)
+
+
+# 9. stale message list ------------------------------------------------------------
+
+
+async def _summarize_thread(env: tf.Env, *, locked: bool) -> None:
+    state = env.state("thread", {"messages": ("hi",)})
+    lock = asyncio.Lock()
+
+    async def guarded(fn: Any) -> None:
+        if locked:
+            async with lock:
+                await fn()
+        else:
+            await fn()
+
+    async def user() -> None:
+        async def body() -> None:
+            with tf.transaction("user"):
+                msgs = await state.get("messages")
+                await state.set("messages", (*msgs, "order #7 is wrong"))
+
+        await guarded(body)
+
+    async def summarizer() -> None:
+        async def body() -> None:
+            with tf.transaction("summarizer"):
+                msgs = await state.get("messages")
+                await _think()  # the summary call sees the list as it was read
+                await state.set("messages", (f"summary of {len(msgs)}",))
+
+        await guarded(body)
+
+    await asyncio.gather(summarizer(), user())
+    msgs = state.snapshot()["messages"]
+    env.invariant(
+        "order #7 is wrong" in msgs or msgs == ("summary of 2",), f"user message lost: {msgs}"
+    )
+
+
+async def stale_message_list(env: tf.Env) -> None:
+    """A summarizer compacts the message list while a user message arrives: the compacted
+    list overwrites the new message."""
+    await _summarize_thread(env, locked=False)
+
+
+async def stale_message_list_twin(env: tf.Env) -> None:
+    await _summarize_thread(env, locked=True)
+
+
+# 10. lost update among noise --------------------------------------------------------
+
+
+async def _noisy(env: tf.Env, *, locked: bool) -> None:
+    state = env.state("crm", {"credits": 0, **{f"note{i}": 0 for i in range(4)}})
+    lock = asyncio.Lock()
+
+    async def bump() -> None:
+        async with lock if locked else contextlib.nullcontext():
+            with tf.transaction(f"bump-{id(asyncio.current_task())}"):
+                n = await state.get("credits")
+                await _think()
+                await state.set("credits", n + 1)
+
+    async def noise(i: int) -> None:
+        for step in range(4):
+            with tf.transaction(f"noise-{i}-{step}"):
+                await state.set(f"note{i}", await state.get(f"note{i}") + 1)
+
+    await asyncio.gather(*(noise(i) for i in range(2)), bump(), *(noise(i) for i in (2, 3)), bump())
+    n = state.snapshot()["credits"]
+    env.invariant(n == 2, f"credits={n}")
+
+
+async def noisy_lost_update(env: tf.Env) -> None:
+    """A lost update between two agents while four unrelated agents keep the scheduler
+    busy on their own keys."""
+    await _noisy(env, locked=False)
+
+
+async def noisy_lost_update_twin(env: tf.Env) -> None:
+    await _noisy(env, locked=True)
+
+
+# 11. approval revoked before the effect --------------------------------------------
+
+
+async def _approval(env: tf.Env, *, recheck: bool) -> None:
+    ctl = env.controller
+    state = env.state("approval", {"approved": False})
+    lock = asyncio.Lock()
+    executed: list[bool] = []  # was the approval still in force when the effect ran?
+
+    async def approver() -> None:
+        async with lock:
+            with tf.transaction("approve"):
+                await state.set("approved", True)
+
+    async def revoker() -> None:
+        await _think()  # a reviewer changes their mind
+        async with lock:
+            with tf.transaction("revoke"):
+                await state.set("approved", False)
+
+    async def executor() -> None:
+        with tf.transaction("check"):
+            ok = await state.get("approved")
+        if not ok:
+            return
+        await _think()  # the agent prepares the call
+        async with lock:
+            with tf.transaction("execute"):
+                if recheck and not await state.get("approved"):
+                    return
+                ctl.tool_start("wire-1", "wire_transfer")
+                executed.append(state.snapshot()["approved"])
+                ctl.tool_commit("wire-1", "wire_transfer")
+
+    await approver()
+    await asyncio.gather(executor(), revoker())
+    env.invariant(all(executed), "wire transfer ran after its approval was revoked")
+
+
+async def approval_revoked(env: tf.Env) -> None:
+    """An agent checks a human approval, prepares a tool call, then runs it; the approval
+    can be revoked in between (a check-then-act across an LLM call)."""
+    await _approval(env, recheck=False)
+
+
+async def approval_revoked_twin(env: tf.Env) -> None:
+    """The executor re-checks the approval under the same lock as the effect."""
+    await _approval(env, recheck=True)
+
+
+# 12. cancel between effect and persistence --------------------------------------------
+
+
+async def _cancelled_turn(env: tf.Env, *, shield: bool) -> None:
+    ctl = env.controller
+    records: set[str] = set()
+
+    async def turn() -> None:
+        ctl.tool_start("t-1", "create_ticket")
+        await tf.gate(GateKind.TOOL_START, "tool:create_ticket")
+        ctl.tool_commit("t-1", "create_ticket")
+        await tf.gate(GateKind.PERSIST_WRITE, "session")
+        records.add("t-1")
+
+    async def run() -> None:
+        if shield:
+            await asyncio.shield(task)
+        else:
+            await task
+
+    task = asyncio.ensure_future(turn())
+    runner = asyncio.ensure_future(run())
+
+    async def user_cancels() -> None:
+        await tf.gate(GateKind.CRASH, "user-cancel")
+        runner.cancel()
+        if not shield:
+            task.cancel()
+
+    await asyncio.gather(runner, user_cancels(), return_exceptions=True)
+    if shield and not task.done():
+        await task
+    ctl.snapshot_taken()
+    for call in sorted(records):
+        ctl.persisted(call)
+
+
+async def cancel_lost_effect(env: tf.Env) -> None:
+    """A user cancels a turn after its tool ran but before the turn was saved: the effect
+    happened and the session does not know (the O4 shape)."""
+    await _cancelled_turn(env, shield=False)
+
+
+async def cancel_lost_effect_twin(env: tf.Env) -> None:
+    """The turn is shielded: cancellation stops the caller, the save still completes."""
+    await _cancelled_turn(env, shield=True)
+
+
+# 13. fan-in on an early signal ------------------------------------------------------
+
+
+async def _fan_in(env: tf.Env, *, signal_last: bool) -> None:
+    state = env.state("research", {"done-a": False, "done-b": False, "a": None, "b": None})
+    seen: list[Any] = []
+    signals = {"a": asyncio.Event(), "b": asyncio.Event()}
+
+    async def worker(name: str) -> None:
+        if signal_last:
+            with tf.transaction(f"result-{name}"):
+                await state.set(name, f"{name}-findings")
+        with tf.transaction(f"signal-{name}"):
+            await state.set(f"done-{name}", True)
+        signals[name].set()
+        if not signal_last:
+            await _think()
+            with tf.transaction(f"result-{name}"):
+                await state.set(name, f"{name}-findings")
+
+    async def join() -> None:
+        for event in signals.values():
+            await event.wait()
+        with tf.transaction("check-done"):
+            assert await state.get("done-a")
+            assert await state.get("done-b")
+        with tf.transaction("join"):
+            seen.extend([await state.get("a"), await state.get("b")])
+
+    await asyncio.gather(worker("a"), worker("b"), join())
+    env.invariant(None not in seen, f"join read {seen}")
+
+
+async def early_signal_fan_in(env: tf.Env) -> None:
+    """Workers mark themselves done before writing their result; the join can read a
+    missing result."""
+    await _fan_in(env, signal_last=False)
+
+
+async def early_signal_fan_in_twin(env: tf.Env) -> None:
+    await _fan_in(env, signal_last=True)
+
+
+# 14. duplicate memory ------------------------------------------------------------
+
+
+async def _remember(env: tf.Env, *, locked: bool) -> None:
+    state = env.state("memory", {"facts": ()})
+    lock = asyncio.Lock()
+
+    async def agent(name: str) -> None:
+        async with lock if locked else contextlib.nullcontext():
+            with tf.transaction(name):
+                facts = await state.get("facts")
+                if "user prefers email" not in facts:
+                    await _think()  # an embedding / dedupe call
+                    facts = await state.get("facts")
+                    await state.set("facts", (*facts, "user prefers email"))
+
+    await asyncio.gather(agent("a"), agent("b"))
+    facts = state.snapshot()["facts"]
+    env.invariant(len(facts) == 1, f"memory holds {facts}")
+
+
+async def duplicate_memory(env: tf.Env) -> None:
+    """Two agents check that a fact is not in memory, then add it: a duplicate record."""
+    await _remember(env, locked=False)
+
+
+async def duplicate_memory_twin(env: tf.Env) -> None:
+    await _remember(env, locked=True)

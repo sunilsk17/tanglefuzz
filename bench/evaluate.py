@@ -192,7 +192,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--no-twins", action="store_true")
     parser.add_argument("--json", dest="json_out")
     parser.add_argument("--markdown", dest="md_out")
+    parser.add_argument(
+        "--merge",
+        nargs="+",
+        metavar="JSON",
+        help="combine earlier --json outputs (later files win per cell) instead of running",
+    )
     args = parser.parse_args(argv)
+    if args.merge:
+        return _merge(args.merge, args.md_out, args.json_out)
     strategies = [s for s in args.strategies.split(",") if s]
     cells: list[Cell] = []
     skipped: dict[str, str] = {}
@@ -238,6 +246,45 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
     bad = [c for c in cells if c.twin_failures]
     return 1 if bad else 0
+
+
+def _merge(paths: Sequence[str], md_out: str | None, json_out: str | None) -> int:
+    cells: dict[tuple[str, str], Cell] = {}
+    skipped: dict[str, str] = {}
+    sizes: set[tuple[int, int]] = set()
+    for path in paths:
+        with open(path) as fh:
+            data = json.load(fh)
+        sizes.add((data["seeds"], data["schedules"]))
+        skipped.update(data["skipped"])
+        for raw in data["cells"]:
+            cell = Cell(**raw)
+            cells[(cell.entry, cell.strategy)] = cell
+    if len(sizes) != 1:
+        raise SystemExit(f"cannot merge runs of different sizes: {sorted(sizes)}")
+    ((seeds, schedules),) = sizes
+    ran = {entry for entry, _ in cells}
+    skipped = {k: v for k, v in skipped.items() if k not in ran}
+    order = {e.id: i for i, e in enumerate(ENTRIES)}
+    ordered = sorted(cells.values(), key=lambda c: (order.get(c.entry, len(order)), c.entry))
+    text = markdown(ordered, skipped, seeds, schedules)
+    print(text)
+    if md_out:
+        with open(md_out, "w") as fh:
+            fh.write(text)
+    if json_out:
+        with open(json_out, "w") as fh:
+            json.dump(
+                {
+                    "seeds": seeds,
+                    "schedules": schedules,
+                    "cells": [asdict(c) for c in ordered],
+                    "skipped": skipped,
+                },
+                fh,
+                indent=1,
+            )
+    return 0
 
 
 if __name__ == "__main__":

@@ -15,8 +15,8 @@ Each entry in [`registry.py`](registry.py) has:
 
 | group | entries | programs |
 |---|---|---|
-| core | 8 | [`programs/core.py`](programs/core.py): framework-free patterns (lost update, read skew, write skew, tool reordering, double charge, handoff race, resume duplication, long-plan overdraw) |
-| LangGraph | 7 | `tests/adapters/lg_programs.py`; twins in [`programs/lg.py`](programs/lg.py) |
+| core | 14 | [`programs/core.py`](programs/core.py): framework-free patterns (lost update, read skew, write skew, tool reordering, double charge, handoff race, resume duplication, long-plan overdraw, stale message list, lost update among noise, revoked approval, cancel before save, early fan-in signal, duplicate memory) |
+| LangGraph | 8 | `tests/adapters/lg_programs.py`; twins in [`programs/lg.py`](programs/lg.py) |
 | OpenAI Agents SDK | 4 | `tests/adapters/oa_programs.py`; twins in [`programs/oa.py`](programs/oa.py) |
 | Agent Framework | 3 | `tests/adapters/maf_programs.py`; twins in [`programs/maf.py`](programs/maf.py) |
 | CrewAI | 1 | `tests/adapters/crew_programs.py`; twin in [`programs/crew.py`](programs/crew.py) |
@@ -31,7 +31,7 @@ PYTHONPATH=. uv run python -m bench.evaluate --seeds 20 --schedules 50 \
     --json bench/results/main.json --markdown bench/results/main.md
 ```
 
-`--only PREFIX` picks entries by id, `--strategies` picks strategies (`fifo`, `random`,
+`--merge A.json B.json` combines earlier `--json` outputs into one table (later files win per cell). `--only PREFIX` picks entries by id, `--strategies` picks strategies (`fifo`, `random`,
 `pct-d2`, `pct-d3`, `pos`, and the ablations `pct-d2-k100`, `pct-d3-k100`), and
 `--no-twins` skips the twins. The CrewAI entry needs the CrewAI environment:
 
