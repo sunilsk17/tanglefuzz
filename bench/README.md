@@ -47,5 +47,7 @@ Each cell of the output reports, over the explorations: the share that found the
 the mean number of schedules until the first find, and the share of all schedules that
 show the bug. The exit code is 1 if any twin produced a violation.
 
+`python bench/crash_8039.py` crashes a LangGraph run at every saver call and checks the resumed state (the #8039 recovery question).
+
 Results from the last run are in [`results/`](results/) and discussed in
 [docs/EVALUATION.md](../docs/EVALUATION.md).

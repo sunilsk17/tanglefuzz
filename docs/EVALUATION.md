@@ -33,7 +33,7 @@ benchmark is described in `bench/README.md`. Research questions follow SCOPE sec
 
 Ten upstream issues reproduce on stock releases (`docs/BUGS.md`):
 
-- **LangGraph:** #9676 (root cause #8115), #8039 (ordering only), #8517, #9556, #7129.
+- **LangGraph:** #9676 (root cause #8115), #8039 (ordering only; crash injection found no wrong recovery), #8517, #9556, #7129.
 - **OpenAI Agents SDK:** #5327, fixed in 0.24.0.
 - **Agent Framework:** #9849.
 - **Google ADK:** #7661, and #7958 (closed upstream, still present in 2.16.1).
