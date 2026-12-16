@@ -197,10 +197,11 @@ class Serial(Strategy):
 
     def unit_of(self, task: str) -> str:
         parts = task.split(".")
-        for i in range(len(parts), 0, -1) if self.explicit is not False else ():
-            names = self._marked.get(".".join(parts[:i]))
-            if names:
-                return names[0]
+        if self.explicit is not False:  # the innermost marked ancestor task decides
+            for i in range(len(parts), 0, -1):
+                names = self._marked.get(".".join(parts[:i]))
+                if names:
+                    return names[0]
         explicit = self.explicit if self.explicit is not None else self.explicit_used
         if explicit or parts[0] != "main" or len(parts) < 2:
             return ROOT
