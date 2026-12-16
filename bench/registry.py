@@ -387,9 +387,17 @@ ENTRIES: tuple[Entry, ...] = (
         "crewai",
         "shared executor",
         f"{CREW}:async_tasks_same_agent",
-        _k("crash", "G1c"),
+        _k("crash"),
         source="crewAI#7332",
         block_timeout=5,
+    ),
+    Entry(
+        "crew-failed-async-sibling",
+        "crewai",
+        "orphaned work after failure",
+        f"{CREW}:failed_async_task_leaves_sibling",
+        _k("invariant"),
+        source="crewAI#8667",
     ),
 )
 

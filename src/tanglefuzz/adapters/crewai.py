@@ -6,7 +6,8 @@ CrewAI runs a Flow on an event loop and its sync methods on worker threads
 as a plain ``def``): the worker threads and the loop are then under control.
 
 While a schedule runs, ``Flow.state`` returns a proxy that records every read and write
-of a state field as ``flow.<field>``; in thread mode a read is also a scheduling point,
+of a state field as ``flow.<field>`` (``flow#2.<field>`` and so on for further Flow
+instances in the same run); in thread mode a read is also a scheduling point,
 so a read-modify-write such as ``self.state["n"] += 1`` can interleave with a sibling
 listener's. Works for dict and Pydantic-model state.
 
@@ -14,7 +15,10 @@ CrewAI needs ``openai<3``, which conflicts with the OpenAI Agents SDK: it has it
 dependency group (``uv sync --no-default-groups --group dev --group crewai``).
 
 During a run the CrewAI event bus drops events: it is observability plumbing with its
-own loop thread and executor, so user event handlers do not run under tanglefuzz. Flows
+own loop thread and executor, so user event handlers do not run under tanglefuzz.
+The state of CrewAI's own agent executors (``AgentExecutor`` is a Flow) is not
+tracked: one executor's loop thread and its worker threads hand that state to each
+other in turn, which a thread-per-transaction history would report as G1c. Flows
 also get no auto-created memory (it is LanceDB, driven by native threads).
 """
 
@@ -29,6 +33,7 @@ from typing import Any
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
 os.environ.setdefault("OTEL_SDK_DISABLED", "true")
 
+from crewai.agents.agent_executor import AgentExecutor
 from crewai.events.event_bus import crewai_event_bus
 from crewai.flow.flow import Flow
 from crewai.flow.persistence.base import FlowPersistence
@@ -136,6 +141,19 @@ def _gated_save(real: Any) -> Any:
     return save_state
 
 
+def _prefix_for(flow: Any) -> str:
+    """``flow`` for the first Flow instance seen in a run, then ``flow#2``, ``flow#3``:
+    concurrent flows (each agent's executor is one) must not share state keys."""
+    ctl = current()
+    assert ctl is not None
+    seen: list[Any] = ctl.meta.setdefault("crewai.flows", [])
+    for i, other in enumerate(seen):
+        if other is flow:
+            return "flow" if i == 0 else f"flow#{i + 1}"
+    seen.append(flow)
+    return "flow" if len(seen) == 1 else f"flow#{len(seen)}"
+
+
 def _owner_of_state() -> type:
     for cls in Flow.__mro__:
         if "state" in cls.__dict__:
@@ -152,7 +170,9 @@ def _tracked_flow_state(rng: random.Random, clock: Clock) -> Iterator[None]:
 
     def state(self: Any) -> Any:
         inner = real.__get__(self, type(self))
-        return TrackedState(inner) if current() is not None else inner
+        if current() is None or isinstance(self, AgentExecutor):
+            return inner
+        return TrackedState(inner, _prefix_for(self))
 
     bus = type(crewai_event_bus)
     real_emit, real_flush = bus.emit, bus.flush

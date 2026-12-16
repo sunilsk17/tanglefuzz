@@ -3130,7 +3130,7 @@
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 4.387973954000017
+   "seconds": 8.609794557999976
   },
   {
    "entry": "crew-parallel-listeners",
@@ -3142,7 +3142,7 @@
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 4.756982644000118
+   "seconds": 8.684823010999935
   },
   {
    "entry": "crew-parallel-listeners",
@@ -3165,7 +3165,7 @@
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 4.7247257869998975
+   "seconds": 9.497946502000104
   },
   {
    "entry": "crew-parallel-listeners",
@@ -3188,7 +3188,7 @@
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 4.793556967999848
+   "seconds": 9.42169227699992
   },
   {
    "entry": "crew-async-same-agent",
@@ -3205,13 +3205,13 @@
     1,
     1,
     1,
-    1
+    2
    ],
-   "hits": 500,
+   "hits": 484,
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 15.780926799000099
+   "seconds": 25.34771543099987
   },
   {
    "entry": "crew-async-same-agent",
@@ -3228,13 +3228,13 @@
     1,
     1,
     1,
-    1
+    2
    ],
-   "hits": 500,
+   "hits": 484,
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 16.05280051999989
+   "seconds": 24.98425145100009
   },
   {
    "entry": "crew-async-same-agent",
@@ -3251,13 +3251,13 @@
     1,
     1,
     1,
-    1
+    2
    ],
-   "hits": 500,
+   "hits": 484,
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 15.156682170000067
+   "seconds": 29.13478743299993
   },
   {
    "entry": "crew-async-same-agent",
@@ -3274,13 +3274,105 @@
     1,
     1,
     1,
-    1
+    2
    ],
-   "hits": 500,
+   "hits": 484,
    "schedules": 500,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 15.67127638199986
+   "seconds": 29.965974420999828
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pos@llm",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 320,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 35.59719010700019
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pos@tools",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 320,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 34.560052424000105
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pos@state",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 320,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 33.82524482600002
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pos",
+   "explorations": 10,
+   "found": 10,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 320,
+   "schedules": 500,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 34.27999299999988
   }
  ],
  "skipped": {}

@@ -37,7 +37,8 @@ adk-parallel-agents          14/14 failing schedules replay identically
 adk-workflow-join-loop       24/24 failing schedules replay identically
 total: 1219/1219
 crew-parallel-listeners      17/17 failing schedules replay identically
-crew-async-same-agent        50/50 failing schedules replay identically
-total: 67/67
+crew-async-same-agent        48/48 failing schedules replay identically
+crew-failed-async-sibling    30/30 failing schedules replay identically
+total: 95/95
 
-combined total: 1286/1286 (1219 default environment + 67 CrewAI environment)
+combined total: 1314/1314 (1219 default environment + 95 CrewAI environment)

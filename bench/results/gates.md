@@ -40,11 +40,12 @@
 | adk-parallel-agents | 100% / 1.7 / 33% | 100% / 4.1 / 20% | 100% / 4.1 / 20% | 100% / 4.1 / 20% | no twin |
 | adk-workflow-join-loop | 100% / 2.9 / 36% | 100% / 2.9 / 36% | 100% / 2.9 / 36% | 100% / 2.9 / 36% | no twin |
 | crew-parallel-listeners | 0% / - / 0% | 0% / - / 0% | 100% / 2.2 / 41% | 100% / 2.2 / 41% | no twin |
-| crew-async-same-agent | 100% / 1.0 / 100% | 100% / 1.0 / 100% | 100% / 1.0 / 100% | 100% / 1.0 / 100% | no twin |
+| crew-async-same-agent | 100% / 1.1 / 97% | 100% / 1.1 / 97% | 100% / 1.1 / 97% | 100% / 1.1 / 97% | no twin |
+| crew-failed-async-sibling | 100% / 1.3 / 64% | 100% / 1.3 / 64% | 100% / 1.3 / 64% | 100% / 1.3 / 64% | no twin |
 
 | strategy | entries found (any exploration) | mean found rate | mean first | twin FP |
 |---|---|---|---|---|
-| pos@llm | 24/39 | 62% | 1.3 | 0/0 |
-| pos@tools | 31/39 | 79% | 1.6 | 0/0 |
-| pos@state | 34/39 | 87% | 2.3 | 0/0 |
-| pos | 39/39 | 100% | 2.3 | 0/0 |
+| pos@llm | 25/40 | 62% | 1.3 | 0/0 |
+| pos@tools | 32/40 | 80% | 1.6 | 0/0 |
+| pos@state | 35/40 | 88% | 2.3 | 0/0 |
+| pos | 40/40 | 100% | 2.3 | 0/0 |

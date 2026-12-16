@@ -5818,7 +5818,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 21.09709258199996
+   "seconds": 36.65570041699999
   },
   {
    "entry": "crew-parallel-listeners",
@@ -5851,7 +5851,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 21.49237397899992
+   "seconds": 35.562377971000046
   },
   {
    "entry": "crew-parallel-listeners",
@@ -5884,7 +5884,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 22.853278692000004
+   "seconds": 35.302091663
   },
   {
    "entry": "crew-parallel-listeners",
@@ -5917,7 +5917,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 22.653617547000067
+   "seconds": 35.47187826200002
   },
   {
    "entry": "crew-parallel-listeners",
@@ -5950,7 +5950,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 21.437282750000122
+   "seconds": 39.05927877700003
   },
   {
    "entry": "crew-async-same-agent",
@@ -5983,7 +5983,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 30.175346708999996
+   "seconds": 54.48965348499996
   },
   {
    "entry": "crew-async-same-agent",
@@ -6016,7 +6016,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 32.980383013999926
+   "seconds": 52.89223983099998
   },
   {
    "entry": "crew-async-same-agent",
@@ -6026,6 +6026,7 @@
    "first": [
     1,
     1,
+    2,
     1,
     1,
     1,
@@ -6041,15 +6042,14 @@
     1,
     1,
     1,
-    1,
-    1,
+    2,
     1
    ],
-   "hits": 1000,
+   "hits": 954,
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 33.223795824000035
+   "seconds": 54.01503943500006
   },
   {
    "entry": "crew-async-same-agent",
@@ -6061,6 +6061,7 @@
     1,
     1,
     1,
+    2,
     1,
     1,
     1,
@@ -6069,8 +6070,7 @@
     1,
     1,
     1,
-    1,
-    1,
+    2,
     1,
     1,
     1,
@@ -6078,11 +6078,11 @@
     1,
     1
    ],
-   "hits": 1000,
+   "hits": 962,
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 31.54249327300022
+   "seconds": 53.76522573400007
   },
   {
    "entry": "crew-async-same-agent",
@@ -6099,6 +6099,39 @@
     1,
     1,
     1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1
+   ],
+   "hits": 964,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 53.965343294000036
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "fifo",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
     1,
     1,
     1,
@@ -6115,7 +6148,139 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 30.942884841000023
+   "seconds": 71.94913665699994
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "random",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 1000,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 70.1004590660001
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pct-d2",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    3,
+    2,
+    1,
+    2,
+    2,
+    2,
+    3,
+    2,
+    5,
+    1,
+    1,
+    2,
+    4,
+    1,
+    1,
+    1,
+    2,
+    1
+   ],
+   "hits": 632,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 64.18546274999994
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pct-d3",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    3,
+    1,
+    2,
+    2,
+    2,
+    2,
+    4,
+    3,
+    5,
+    3,
+    1,
+    2,
+    3,
+    2,
+    1,
+    2,
+    3,
+    2,
+    2,
+    3
+   ],
+   "hits": 663,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 61.47434240999996
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "pos",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "hits": 663,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 60.58702280400007
   }
  ],
  "skipped": {}

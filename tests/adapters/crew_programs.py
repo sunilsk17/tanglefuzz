@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from typing import Any
 
 from crewai.flow.flow import Flow, and_, listen, or_, start
@@ -114,3 +115,45 @@ def async_tasks_same_agent(env: tf.Env) -> None:
     second = Task(description="draft B", expected_output="text", agent=writer, async_execution=True)
     merge = Task(description="merge", expected_output="text", agent=writer, context=[first, second])
     Crew(agents=[writer], tasks=[first, second, merge]).kickoff()
+
+
+def failed_async_task_leaves_sibling(env: tf.Env) -> None:
+    """#8667: sync ``kickoff()`` with two ``async_execution`` tasks on different agents.
+    Task A fails, so ``kickoff()`` raises; task B's thread is never told, and its
+    callback still fires after the caller has seen the failure."""
+    from crewai import Agent, Crew, Task
+    from crewai.llms.base_llm import BaseLLM
+
+    log: list[str] = []
+
+    class Boom(BaseLLM):
+        def call(self, messages: Any, *args: Any, **kwargs: Any) -> str:
+            tf.gate_sync(tf.GateKind.LLM_DELIVER)
+            raise RuntimeError("task A exploded")
+
+    class Scripted(BaseLLM):
+        def call(self, messages: Any, *args: Any, **kwargs: Any) -> str:
+            tf.gate_sync(tf.GateKind.LLM_DELIVER)
+            return "Thought: I now know the final answer\nFinal Answer: done"
+
+    def b_done(output: Any) -> None:
+        log.append("B callback")
+
+    a = Agent(role="a", goal="g", backstory="b", llm=Boom(model="s"), max_retry_limit=0)
+    b = Agent(role="b", goal="g", backstory="b", llm=Scripted(model="s"))
+    task_a = Task(description="A", expected_output="t", agent=a, async_execution=True)
+    task_b = Task(
+        description="B", expected_output="t", agent=b, async_execution=True, callback=b_done
+    )
+    task_c = Task(description="C", expected_output="t", agent=b)
+    try:
+        Crew(agents=[a, b], tasks=[task_a, task_b, task_c]).kickoff()
+        log.append("kickoff returned")
+    except RuntimeError:
+        log.append("kickoff raised")
+    time.sleep(1)  # lets any thread still running finish (virtual time when controlled)
+    if "kickoff raised" in log and "B callback" in log:
+        env.invariant(
+            log.index("B callback") < log.index("kickoff raised"),
+            f"after kickoff failed, sibling task B still finished: {log}",
+        )

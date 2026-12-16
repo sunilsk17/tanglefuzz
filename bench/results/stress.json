@@ -272,7 +272,14 @@
    "runs": 200,
    "hits": 200,
    "first": 1,
-   "seconds": 6.501502171999846
+   "seconds": 7.07689561899997
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "runs": 200,
+   "hits": 200,
+   "first": 1,
+   "seconds": 208.9144942160001
   }
  ]
 }

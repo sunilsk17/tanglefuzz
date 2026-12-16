@@ -37,3 +37,13 @@ def test_async_tasks_on_one_agent_crash() -> None:
     assert report.failures, report.summary()
     messages = str([v.message for f in report.failures for v in f.violations])
     assert "Executor is already running" in messages
+
+
+def test_failed_async_task_leaves_sibling_running() -> None:
+    (failure,) = tf.explore(p.failed_async_task_leaves_sibling, strategy="fifo").failures
+    assert "sibling task B still finished" in str(failure.violations)
+    assert failure.deterministic is True
+    report = tf.explore(
+        p.failed_async_task_leaves_sibling, strategy="pos", schedules=5, stop_after=None
+    )
+    assert {v.kind for f in report.failures for v in f.violations} == {"invariant"}
