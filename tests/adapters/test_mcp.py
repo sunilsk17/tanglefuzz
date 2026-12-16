@@ -77,3 +77,48 @@ def test_patches_are_removed_after_a_run() -> None:
     before = JSONRPCDispatcher._write
     tf.run_schedule(p.parallel_tool_counter_twin, tf.make_strategy("fifo"), seed=0)
     assert JSONRPCDispatcher._write is before
+
+
+def test_client_server_direct_path_is_gated() -> None:
+    report = tf.explore(p.parallel_tool_counter_direct, strategy="fifo", schedules=1)
+    assert {"G-single", "invariant"} <= kinds(report)
+    assert report.failures[0].deterministic is True
+    assert tf.explore(p.parallel_tool_counter_direct_twin, strategy="pos", schedules=30).ok
+    result = tf.run_schedule(p.parallel_tool_counter_direct_twin, tf.make_strategy("fifo"), seed=0)
+    routes = {
+        (e.detail.get("op"), e.detail.get("side"))
+        for e in result.trace
+        if e.kind is tf.GateKind.ROUTE
+    }
+    assert {("send", "client"), ("deliver", "server")} <= routes
+    assert len([o for o in result.history if o.f == "tool"]) == 4
+
+
+def test_progress_3747_by_client_path() -> None:
+    # Client(server) awaits callbacks inline: #3747 does not apply on that path
+    assert tf.explore(p.progress_in_order_direct, strategy="random", schedules=20).ok
+    report = tf.explore(p.progress_after_result_legacy, strategy="pos", schedules=30)
+    assert "invariant" in kinds(report)
+    assert report.failures[0].deterministic is True
+    assert tf.explore(p.progress_after_result_legacy_twin, strategy="pos", schedules=30).ok
+
+
+def test_progress_gates_are_opt_in() -> None:
+    plain = tf.run_schedule(p.progress_after_result_twin, tf.make_strategy("fifo"), seed=0)
+    assert not [e for e in plain.trace if e.detail.get("op") == "progress"]
+    gated = tf.run_schedule(p.progress_handoff_any_start_order, tf.make_strategy("fifo"), seed=0)
+    progress = [e for e in gated.trace if e.detail.get("op") == "progress"]
+    assert len(progress) == 3
+    assert {e.key for e in progress} == {progress[0].key}
+    assert str(progress[0].key).startswith("mcp:")
+    # with every callback start reorderable, the asyncio-only workaround fails
+    report = tf.explore(p.progress_handoff_any_start_order, strategy="pos", schedules=30)
+    assert "invariant" in kinds(report)
+
+
+def test_direct_patches_are_removed_after_a_run() -> None:
+    from mcp.shared.direct_dispatcher import DirectDispatcher, _DirectDispatchContext
+
+    before = (DirectDispatcher.send_raw_request, _DirectDispatchContext.progress)
+    tf.run_schedule(p.parallel_tool_counter_direct_twin, tf.make_strategy("fifo"), seed=0)
+    assert (DirectDispatcher.send_raw_request, _DirectDispatchContext.progress) == before
