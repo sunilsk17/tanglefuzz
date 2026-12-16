@@ -116,3 +116,12 @@ def test_effect_ledger_skipped_without_persistence() -> None:
     h = History()
     tool(h, "c1")
     assert checkers.effect_ledger(h) == []
+
+
+def test_ledger_with_empty_snapshot_reports_lost_effect() -> None:
+    h = History()
+    h.record("a", OpType.INVOKE, "tool", key="c1")
+    h.record("a", OpType.OK, "tool", key="c1")
+    assert checkers.effect_ledger(h) == []  # nothing inspected: no claim
+    h.record("main", OpType.OK, "persist", key=None)
+    assert [v.kind for v in checkers.effect_ledger(h)] == ["lost-effect"]

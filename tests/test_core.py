@@ -259,3 +259,25 @@ def test_schedule_file_round_trip(tmp_path: object) -> None:
     data = load_schedule(path)
     assert data["choices"] == report.failures[0].choices
     assert data["target"] == "tests.test_core:lost_update"
+
+
+async def cancelled_while_parked(env: tf.Env) -> None:
+    async def blocked() -> None:
+        await tf.gate(tf.GateKind.ROUTE, "a")
+
+    async def fails() -> None:
+        await tf.gate(tf.GateKind.ROUTE, "b")
+        raise ValueError("boom")
+
+    t1, t2 = asyncio.create_task(blocked()), asyncio.create_task(fails())
+    try:
+        await t2
+    finally:
+        t1.cancel()
+
+
+def test_task_cancelled_at_a_gate_is_unscheduled() -> None:
+    for seed in range(5):
+        result = tf.run_schedule(cancelled_while_parked, tf.make_strategy("pos"), seed=seed)
+        assert [v.kind for v in result.violations] == ["crash"]
+        assert "ValueError" in result.violations[0].message

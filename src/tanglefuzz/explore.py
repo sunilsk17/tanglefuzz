@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import json
 import random
+import traceback
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -183,7 +184,8 @@ def run_schedule(
                 violations.append(Violation("schedule-diverged", str(exc)))
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
-                violations.append(Violation("crash", error))
+                tb = "".join(traceback.format_exception(exc))
+                violations.append(Violation("crash", error, details={"traceback": tb}))
     finally:
         unbind(token)
         loop.close()

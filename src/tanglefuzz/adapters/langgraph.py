@@ -16,6 +16,7 @@ Requires ``langgraph`` and ``langchain-core`` (``pip install tanglefuzz[langgrap
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import itertools
 import random
@@ -183,6 +184,10 @@ def tool_gate() -> ToolWrapper:
         await gate(GateKind.TOOL_START, f"tool:{name}", call_id=call_id)
         try:
             result = await execute(request)
+        except asyncio.CancelledError:
+            if ctl is not None:
+                ctl.tool_commit(call_id, name, ok=None, batch=batch, index=index)
+            raise
         except BaseException:
             if ctl is not None:
                 ctl.tool_commit(call_id, name, ok=False, batch=batch, index=index)
@@ -273,6 +278,7 @@ def record_persisted(messages: Sequence[BaseMessage]) -> None:
     ctl = current()
     if ctl is None:
         return
+    ctl.snapshot_taken()
     for message in messages:
         if isinstance(message, ToolMessage):
             ctl.persisted(message.tool_call_id)

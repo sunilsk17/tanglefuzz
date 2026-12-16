@@ -310,12 +310,15 @@ def effect_ledger(history: History) -> list[Violation]:
     is persisted that never executed. Only checked when the run recorded persistence."""
     executed: dict[str, list[int]] = defaultdict(list)
     persisted: dict[str, list[int]] = defaultdict(list)
+    snapshot = False
     for op in history:
         if op.f == "tool" and op.type is OpType.OK and op.key is not None:
             executed[op.key].append(op.index)
-        elif op.f == "persist" and op.key is not None:
-            persisted[op.key].append(op.index)
-    if not persisted:
+        elif op.f == "persist":
+            snapshot = True
+            if op.key is not None:
+                persisted[op.key].append(op.index)
+    if not snapshot:
         return []
     out: list[Violation] = []
     for call, idx in sorted(executed.items()):

@@ -147,6 +147,7 @@ class Controller:
         self._next_event = 0
         self._next_write = 0
         self._versions: dict[str, str | None] = {}
+        self.meta: dict[str, Any] = {}  # scratch space for adapters, per schedule
 
     # gates -------------------------------------------------------------------
     async def gate(self, kind: GateKind, key: str | None = None, **detail: Any) -> None:
@@ -154,7 +155,12 @@ class Controller:
         self._next_event += 1
         future: asyncio.Future[None] = self.loop.create_future()
         self._pending[event.id] = (event, future)
-        await future
+        try:
+            await future
+        finally:
+            # a task cancelled while parked (e.g. a sibling of a failed gather) must
+            # not stay schedulable
+            self._pending.pop(event.id, None)
 
     @property
     def pending(self) -> list[Event]:
@@ -179,7 +185,8 @@ class Controller:
                     chosen = self.strategy.choose(self.pending)
                     event, future = self._pending.pop(chosen.id)
                     self.trace.append(event)
-                    future.set_result(None)
+                    if not future.done():
+                        future.set_result(None)
                     continue
                 when = self.loop.next_timer()
                 if when is not None:
@@ -259,15 +266,22 @@ class Controller:
             txn=self.txn(),
         )
 
-    def tool_commit(self, call_id: str, name: str, ok: bool = True, **info: Any) -> None:
+    def tool_commit(self, call_id: str, name: str, ok: bool | None = True, **info: Any) -> None:
+        """Record a tool call's outcome: ok, failed, or ``ok=None`` for indeterminate
+        (cancelled mid-flight: the effect may or may not have happened)."""
         self.history.record(
             self.task_name(),
-            OpType.OK if ok else OpType.FAIL,
+            OpType.INFO if ok is None else OpType.OK if ok else OpType.FAIL,
             "tool",
             key=call_id,
             value={"name": name, **info},
             txn=self.txn(),
         )
+
+    def snapshot_taken(self) -> None:
+        """Mark that persisted history was inspected, so the effect ledger applies even
+        if it holds no tool calls at all. Adapters call it before ``persisted``."""
+        self.history.record(self.task_name(), OpType.OK, "persist", key=None)
 
     def persisted(self, call_id: str, **info: Any) -> None:
         """Record that a tool call (and its result) is present in persisted history."""
