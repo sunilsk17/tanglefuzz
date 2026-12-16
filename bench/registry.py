@@ -17,6 +17,7 @@ OA = "tests.adapters.oa_programs"
 MAF = "tests.adapters.maf_programs"
 CREW = "tests.adapters.crew_programs"
 ADK = "tests.adapters.adk_programs"
+MEM0 = "tests.adapters.mem0_programs"
 
 
 @dataclass(frozen=True)
@@ -398,6 +399,62 @@ ENTRIES: tuple[Entry, ...] = (
         f"{CREW}:failed_async_task_leaves_sibling",
         _k("invariant"),
         source="crewAI#8667",
+    ),
+    # --- Memory stores -------------------------------------------------------------
+    Entry(
+        "mem0-duplicate-add",
+        "mem0",
+        "check-then-insert (duplicate)",
+        f"{MEM0}:duplicate_add",
+        _k("G-single", "invariant"),
+        f"{MEM0}:duplicate_add_twin",
+        source="mem0#6515",
+    ),
+    Entry(
+        "mem0-duplicate-add-threads",
+        "mem0",
+        "check-then-insert (duplicate)",
+        f"{MEM0}:duplicate_add_threads",
+        _k("G-single", "invariant"),
+        source="mem0#6515 (sync Memory, threads)",
+        block_timeout=5,
+    ),
+    Entry(
+        "mem0-partial-updates",
+        "mem0",
+        "lost update",
+        f"{MEM0}:partial_updates",
+        _k("G-single", "invariant"),
+        f"{MEM0}:partial_updates_twin",
+        source="mem0#8254",
+    ),
+    Entry(
+        "mem0-partial-updates-threads",
+        "mem0",
+        "lost update / non-atomic store update",
+        f"{MEM0}:partial_updates_threads",
+        _k("G-single", "invariant", "thread-crash"),
+        source="mem0#8254 (sync Memory, FAISS race points)",
+        block_timeout=5,
+    ),
+    Entry(
+        "mem0-profile-lost-update",
+        "mem0",
+        "lost update",
+        f"{MEM0}:profile_lost_update",
+        _k("G-single", "invariant"),
+        f"{MEM0}:profile_lost_update_twin",
+        source="search-merge-update of one memory",
+    ),
+    Entry(
+        "mem0-faiss-insert-swap",
+        "mem0",
+        "id/position swap",
+        f"{MEM0}:faiss_insert_swap",
+        _k("invariant"),
+        f"{MEM0}:faiss_insert_swap_twin",
+        source="mem0#8252",
+        block_timeout=5,
     ),
 )
 
