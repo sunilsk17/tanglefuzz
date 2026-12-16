@@ -288,6 +288,19 @@ def transaction(label: str) -> Iterator[None]:
         _txn.reset(token)
 
 
+RuntimePatch = Callable[[random.Random, "TangleLoop"], contextlib.AbstractContextManager[Any]]
+_RUNTIME_PATCHES: list[RuntimePatch] = []
+
+
+def register_runtime_patch(patch: RuntimePatch) -> RuntimePatch:
+    """Adapters register extra sources of nondeterminism to pin during each schedule
+    (e.g. a framework's own id generator). ``patch(rng, loop)`` returns a context
+    manager that is active for the whole schedule."""
+    if patch not in _RUNTIME_PATCHES:
+        _RUNTIME_PATCHES.append(patch)
+    return patch
+
+
 @contextlib.contextmanager
 def deterministic_runtime(seed: int, loop: TangleLoop) -> Iterator[random.Random]:
     """Seed ``random``, make ``uuid.uuid4`` seeded and make ``time.time`` virtual for
@@ -311,7 +324,10 @@ def deterministic_runtime(seed: int, loop: TangleLoop) -> Iterator[random.Random
     time.time = fake_time
     time.time_ns = fake_time_ns
     try:
-        yield rng
+        with contextlib.ExitStack() as stack:
+            for patch in _RUNTIME_PATCHES:
+                stack.enter_context(patch(rng, loop))
+            yield rng
     finally:
         uuid.uuid4, time.time, time.time_ns = real_uuid4, real_time, real_time_ns
         random.setstate(state)
