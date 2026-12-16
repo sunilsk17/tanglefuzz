@@ -16,6 +16,7 @@ MODULES = {
     "crewai": "crewai",
     "adk": "google.adk",
     "mem0": "mem0",
+    "mcp": "mcp.shared.jsonrpc_dispatcher",
 }
 
 
