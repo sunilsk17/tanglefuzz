@@ -25,17 +25,17 @@ First public version.
 - **Protocol oracles.** Approval integrity, budgets, tenant isolation and exactly-once
   request/response with cancel finality; opt-in session guarantees (`tf.session`,
   `tf.tenant`).
-- **Outcome-serializability oracle** (`outcome_check=True`, `--outcome-check`): checks
-  that a run's declared outcome matches some serial execution, which catches bugs on
-  uninstrumented state.
+- **Outcome-serializability oracle** (`outcome_check=True`, `--outcome-check`,
+  `env.outcome`, `tf.unit`): checks that a run's declared outcome matches some serial
+  execution of its units, which catches bugs on uninstrumented state.
 - **Predict-then-confirm** (`tf.predict`, `tanglefuzz predict`): predicts races from one
   observed run and confirms each with a targeted replay.
 - **Stress mode** (`tanglefuzz.stress`) as a baseline, and gate-granularity selection
   (`tf.only_gates`).
 - **Concurrency mutation analysis** (`tanglefuzz.mutate`, `bench/mutation.py`).
-- **Replay and shrinking.** Failing schedules are saved, replayed to confirm them, shrunk
-  to their fewest preemptions and turned into single-file repros. CLI commands: `run`,
-  `replay`, `shrink`, `repro`, `predict`.
+- **Replay and shrinking.** Failing schedules are saved, replayed to confirm that they
+  are deterministic, shrunk to their fewest preemptions and turned into single-file
+  repros. CLI commands: `run`, `replay`, `shrink`, `repro`, `predict`.
 - **pytest plugin.** The `tanglefuzz` marker and the `tf_env` fixture; a failing test
   prints the trace and the replay command.
 - **Adapters** for stock releases of LangGraph, the OpenAI Agents SDK, Microsoft Agent
@@ -44,3 +44,8 @@ First public version.
 - **AgentSCTBench**: 62 programs with known concurrency bugs (19 framework-free, the rest
   on the frameworks above), 44 with fixed twins, and the scripts that compare the
   strategies.
+- **Stock reproductions** in `repros/`: stand-alone scripts that show the upstream bugs on
+  unmodified framework releases, without tanglefuzz.
+- **Documentation**: design (`docs/DESIGN.md`), findings and reproduced upstream bugs
+  (`docs/FINDINGS.md`, `docs/BUGS.md`), the strategy evaluation (`docs/EVALUATION.md`)
+  and feature notes (`docs/features/`).
