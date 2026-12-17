@@ -93,3 +93,42 @@ def test_hunt_two_runs_one_session_interleave() -> None:
     assert "session order ['user', 'user', 'assistant', 'assistant']" in str(
         report.failures[0].violations
     )
+
+
+class _CustomTraceProvider:
+    """A user's own trace provider: only the public ``TraceProvider`` interface."""
+
+    def __init__(self, inner: object) -> None:
+        self.inner = inner
+        self.disabled = False
+        self.seen: list[bool] = []
+
+    def set_disabled(self, disabled: bool) -> None:
+        self.disabled = disabled
+
+    def is_disabled(self) -> bool:
+        return self.disabled
+
+    def __getattr__(self, name: str) -> object:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+
+def test_runs_with_a_custom_trace_provider() -> None:
+    from agents.tracing import get_trace_provider, set_trace_provider
+
+    default = get_trace_provider()
+    custom = _CustomTraceProvider(default)
+
+    async def program(env: tf.Env) -> None:
+        custom.seen.append(custom.disabled)
+
+    set_trace_provider(custom)  # type: ignore[arg-type]
+    try:
+        report = tf.explore(program, strategy="fifo", schedules=1)
+    finally:
+        set_trace_provider(default)
+    assert report.ok, report.failures
+    assert custom.seen == [True]  # tracing is off during the schedule
+    assert custom.disabled is False  # and restored afterwards

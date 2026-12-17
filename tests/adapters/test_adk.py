@@ -54,3 +54,23 @@ def test_workflow_join_mixes_iterations() -> None:
     assert "'slow_a': 'a<iter1>'" in str(report.failures[0].violations)
     assert report.failures[0].deterministic is True
     assert tf.explore(p.join_mixes_iterations_twin, strategy="pos", schedules=30).ok
+
+
+async def _two_models_one_turn_each(env: tf.Env) -> None:
+    from google.adk.models.llm_request import LlmRequest
+
+    from tanglefuzz.adapters import adk as tadk
+
+    for prefix in ("a", "b"):
+        model = tadk.ScriptedLlm(policy=tadk.calls(("t", {}), ("u", {}), prefix=prefix))
+        async for _ in model.generate_content_async(LlmRequest()):
+            pass
+    ctl = tf.current()
+    assert ctl is not None
+    batches = ctl.meta["adk.batches"]
+    env.invariant(batches["a_0"][0] != batches["b_0"][0], f"shared batch id: {batches}")
+
+
+def test_batches_of_different_models_are_distinct() -> None:
+    # two agents' first responses must not count as one batch (false A6 reports)
+    assert tf.explore(_two_models_one_turn_each, strategy="fifo", schedules=1).ok

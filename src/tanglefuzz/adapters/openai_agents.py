@@ -56,6 +56,14 @@ def _no_trace_export(rng: random.Random, loop: Clock) -> Any:
     from agents.tracing import get_trace_provider
 
     provider: Any = get_trace_provider()
+    if not hasattr(provider, "_manual_disabled"):  # a user's own TraceProvider
+        was_disabled = bool(getattr(provider, "is_disabled", lambda: False)())
+        provider.set_disabled(True)
+        try:
+            yield
+        finally:
+            provider.set_disabled(was_disabled)
+        return
     was = provider._manual_disabled
     provider.set_disabled(True)
     try:
@@ -238,7 +246,9 @@ def gate_tools(tools: Iterable[FunctionTool]) -> list[Tool]:
 
 
 class GatedSession(SessionABC):
-    """Wraps a session: writes are scheduling points, reads and writes are recorded."""
+    """Wraps a session: reads park at ``state.read`` and writes at ``persist.write``.
+    Nothing is recorded as a read or write; :meth:`record_persisted` feeds the effect
+    ledger."""
 
     def __init__(self, inner: Any) -> None:
         self.inner = inner

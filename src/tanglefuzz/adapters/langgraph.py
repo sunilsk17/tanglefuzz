@@ -419,8 +419,14 @@ _MISSING = object()
 
 def agent_middleware() -> Any:
     """An ``AgentMiddleware`` for ``langchain.agents.create_agent`` that puts every tool
-    call under control, like :func:`tool_gate` does for a ``ToolNode``."""
-    from langchain.agents.middleware import AgentMiddleware
+    call under control, like :func:`tool_gate` does for a ``ToolNode``. Needs
+    ``langchain`` (not part of ``tanglefuzz[langgraph]``)."""
+    try:
+        from langchain.agents.middleware import AgentMiddleware
+    except ImportError as exc:
+        raise ImportError(
+            f"agent_middleware needs langchain: pip install langchain (import failed: {exc})"
+        ) from exc
 
     wrapper = tool_gate()
 
