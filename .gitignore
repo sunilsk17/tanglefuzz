@@ -19,7 +19,6 @@ htmlcov/
 # local settings and secrets
 .env
 .env.*
-.claude/
 .DS_Store
 
 # tanglefuzz outputs: schedule files, recorded LLM traffic
