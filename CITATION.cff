@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use tanglefuzz in your work, please cite it as below."
+type: software
+title: "tanglefuzz: controlled-concurrency testing for multi-agent LLM frameworks"
+abstract: >-
+  tanglefuzz finds concurrency bugs in multi-agent AI frameworks by controlling and
+  exploring how agent steps interleave, and checking each run's history for anomalies
+  such as lost updates, stale reads and tool-effect reordering.
+authors:
+  - given-names: Sunil
+    family-names: Kumar
+repository-code: "https://github.com/sunilsk17/tanglefuzz"
+url: "https://github.com/sunilsk17/tanglefuzz"
+license: Apache-2.0
+keywords:
+  - concurrency testing
+  - multi-agent systems
+  - LLM agents
+  - fuzzing
