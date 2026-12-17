@@ -33,7 +33,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 36.65570041699999
+   "seconds": 27.201601333000326
   },
   {
    "entry": "crew-parallel-listeners",
@@ -66,7 +66,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 35.562377971000046
+   "seconds": 28.59858979799992
   },
   {
    "entry": "crew-parallel-listeners",
@@ -99,7 +99,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 35.302091663
+   "seconds": 29.07087908099993
   },
   {
    "entry": "crew-parallel-listeners",
@@ -132,7 +132,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 35.47187826200002
+   "seconds": 27.301976993999688
   },
   {
    "entry": "crew-parallel-listeners",
@@ -165,7 +165,73 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 39.05927877700003
+   "seconds": 29.14699580300021
+  },
+  {
+   "entry": "crew-parallel-listeners",
+   "strategy": "dpor",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    26,
+    1,
+    26,
+    26,
+    26,
+    1,
+    26,
+    26,
+    1,
+    26,
+    26,
+    26,
+    26,
+    1,
+    1,
+    1,
+    1,
+    26,
+    1
+   ],
+   "hits": 479,
+   "schedules": 1000,
+   "twin_failures": 0,
+   "twin_schedules": 1000,
+   "seconds": 29.091737382000247
+  },
+  {
+   "entry": "crew-parallel-listeners",
+   "strategy": "cover",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    2,
+    1,
+    3,
+    4,
+    1,
+    5,
+    3,
+    6,
+    4,
+    2,
+    3,
+    9,
+    4,
+    1,
+    8,
+    1,
+    2,
+    10,
+    4,
+    6
+   ],
+   "hits": 462,
+   "schedules": 1000,
+   "twin_failures": 0,
+   "twin_schedules": 1000,
+   "seconds": 29.52253769300023
   },
   {
    "entry": "crew-async-same-agent",
@@ -198,7 +264,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 54.48965348499996
+   "seconds": 45.456742186000156
   },
   {
    "entry": "crew-async-same-agent",
@@ -231,7 +297,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 52.89223983099998
+   "seconds": 40.82974654100008
   },
   {
    "entry": "crew-async-same-agent",
@@ -264,7 +330,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 54.01503943500006
+   "seconds": 40.15866377500015
   },
   {
    "entry": "crew-async-same-agent",
@@ -297,7 +363,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 53.76522573400007
+   "seconds": 40.75306343500006
   },
   {
    "entry": "crew-async-same-agent",
@@ -330,7 +396,73 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 53.965343294000036
+   "seconds": 43.759392516999924
+  },
+  {
+   "entry": "crew-async-same-agent",
+   "strategy": "dpor",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 811,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 56.4758726
+  },
+  {
+   "entry": "crew-async-same-agent",
+   "strategy": "cover",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1
+   ],
+   "hits": 964,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 42.80421010700002
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -363,7 +495,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 71.94913665699994
+   "seconds": 52.756099847000314
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -396,7 +528,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 70.1004590660001
+   "seconds": 53.66911657799983
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -429,7 +561,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 64.18546274999994
+   "seconds": 52.26198167800021
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -462,7 +594,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 61.47434240999996
+   "seconds": 47.94700717100022
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -495,7 +627,73 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 60.58702280400007
+   "seconds": 50.5044028289999
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "dpor",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hits": 957,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 58.9337227179999
+  },
+  {
+   "entry": "crew-failed-async-sibling",
+   "strategy": "cover",
+   "explorations": 20,
+   "found": 20,
+   "first": [
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2
+   ],
+   "hits": 663,
+   "schedules": 1000,
+   "twin_failures": null,
+   "twin_schedules": 0,
+   "seconds": 50.39384128099982
   }
  ],
  "skipped": {}
