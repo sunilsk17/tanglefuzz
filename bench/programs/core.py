@@ -637,8 +637,11 @@ async def _approval_race(env: tf.Env, *, keyed: bool) -> None:
         await tf.gate(GateKind.ROUTE, f"suspend:{call}")
         pending[aid if keyed else "current"] = call
         shown[aid].set()
+        # A call nobody resumes gives up. Under control the timeout fires only once
+        # nothing else can run, so its length does not matter; it is short so that
+        # stress mode (real time) does not wait long.
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(released[call].wait(), timeout=60)
+            await asyncio.wait_for(released[call].wait(), timeout=1)
         if verdict.get(call) == "approve":
             ctl.tool_start(call, name)
             await tf.gate(GateKind.TOOL_START, f"tool:{name}", call_id=call)
