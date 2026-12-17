@@ -48,25 +48,32 @@ Predict-then-confirm from one FIFO run (seed 0). POS: 10 explorations x 50 sched
 | mcp-cancel-other-id | yes | 14 | 6 / 0 / 8 | 1 | 1.0 | 16 | 0 |
 | mcp-reused-id-http | yes | 32 | 27 / 1 / 4 | 1 | 1.5 | 33 | 0 |
 | mcp-tool-counter | yes | 95 | 49 / 37 / 9 | 2 | 3.9 | 82 | 0 |
+| mcp-tool-counter-client | yes | 76 | 34 / 42 / 0 | 1 | 6.0 | 37 | 0 |
+| mcp-progress-legacy-client | no | 39 | 8 / 23 / 8 | 17 | 1.9 | 21 | 0 |
 | mem0-duplicate-add | yes | 99 | 63 / 36 / 0 | 1 | 3.8 | 0 | 0 |
 | mem0-duplicate-add-threads | yes | 19 | 11 / 8 / 0 | 1 | 2.6 | - | no twin |
 | mem0-partial-updates | yes | 19 | 11 / 8 / 0 | 2 | 3.3 | 0 | 0 |
 | mem0-partial-updates-threads | yes | 16 | 8 / 6 / 2 | 1 | 3.1 | - | no twin |
 | mem0-profile-lost-update | yes | 96 | 64 / 32 / 0 | 1 | 2.0 | 0 | 0 |
 | mem0-faiss-insert-swap | no | 9 | 1 / 8 / 0 | 1 | 5.0 | 7 | 0 |
+| mem0-entity-upsert | yes | 193 | 134 / 59 / 0 | 1 | 2.5 | 17 | 0 |
+| mem0-entity-remove | yes | 42 | 24 / 18 / 0 | 1 | 3.8 | 7 | 0 |
+| langmem-profile-lost-update | yes | 99 | 93 / 6 / 0 | 1 | 1.7 | 20 | 0 |
+| langmem-cold-start-duplicates | yes | 80 | 74 / 6 / 0 | 1 | 2.3 | 19 | 0 |
+| langmem-delete-resurrected | yes | 20 | 14 / 6 / 0 | 4 | 3.1 | 10 | 0 |
 
 | measure | value |
 |---|---|
-| entries | 52 |
-| bug confirmed from the FIFO run alone | 49/52 |
-| ... of the entries FIFO itself misses | 17/18 |
-| mean replays to first find | 1.5 |
+| entries | 59 |
+| bug confirmed from the FIFO run alone | 56/59 |
+| ... of the entries FIFO itself misses | 18/19 |
+| mean replays to first find | 1.8 |
 | median replays to first find | 1.0 |
-| mean replays to first find, FIFO misses | 2.0 |
-| mean POS schedules to first find, same entries | 2.2 |
-| candidates (total) | 1061 |
-| replays: harmful / benign / infeasible | 566 / 279 / 216 |
-| twins with a confirmed-harmful race | 0/36 |
-| twin replays (all must be benign or infeasible) | 256 |
+| mean replays to first find, FIFO misses | 2.8 |
+| mean POS schedules to first find, same entries | 2.3 |
+| candidates (total) | 1610 |
+| replays: harmful / benign / infeasible | 947 / 439 / 224 |
+| twins with a confirmed-harmful race | 0/43 |
+| twin replays (all must be benign or infeasible) | 387 |
 
 Skipped: crew-parallel-listeners (cannot import: crewai); crew-async-same-agent (cannot import: crewai); crew-failed-async-sibling (cannot import: crewai)
