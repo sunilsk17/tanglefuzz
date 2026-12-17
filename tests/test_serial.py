@@ -164,6 +164,15 @@ def test_normalize_and_callable_field() -> None:
     assert tf.explore(two_step_log, checks=(), outcome_check=oracle, schedules=20).ok
 
 
+def test_cache_is_keyed_by_the_normalize_function_not_its_id() -> None:
+    # A freed normalize function's id is often reused by the next one; the cache must
+    # not hand the new oracle the reference set built with the old function.
+    for n in range(20):
+        oracle = OutcomeOracle(plain_locked, normalize=lambda o, n=n: {"n": n})
+        assert oracle.reference(0).runs[0].outcome == {"n": n}
+        del oracle
+
+
 def test_explicit_units() -> None:
     oracle = OutcomeOracle(explicit_units)
     ref = oracle.reference(0)
