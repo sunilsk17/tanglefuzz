@@ -7,6 +7,8 @@ planned). Run in the CrewAI environment::
 
 Task A's model raises, so ``kickoff()`` raises. Task B, on another agent, is never told:
 its callback fires after the caller has already seen the failure.
+
+Exits 1 if the bug reproduces and 0 if it does not (fixed).
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ def b_done(output: Any) -> None:
     log.append(f"B callback at {time.monotonic() - t0:.2f}s")
 
 
-def main() -> None:
+def main() -> int:
     a = Agent(role="a", goal="g", backstory="b", llm=Boom(model="s"), max_retry_limit=0)
     b = Agent(role="b", goal="g", backstory="b", llm=Slow(model="s"))
     task_a = Task(description="A", expected_output="t", agent=a, async_execution=True)
@@ -54,7 +56,10 @@ def main() -> None:
         log.append(f"kickoff raised at {time.monotonic() - t0:.2f}s: {exc}")
     time.sleep(2)
     print(log)
+    raised = next((i for i, line in enumerate(log) if "kickoff raised" in line), None)
+    late = raised is not None and any("B callback" in line for line in log[raised + 1 :])
+    return 1 if late else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

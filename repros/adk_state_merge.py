@@ -9,6 +9,8 @@ tool calls. Run: ``uv run python repros/adk_state_merge.py``.
    2.16.1): ``create_ticket`` finishes and sets ``state["ticket"]``, then the run is
    aborted while ``send_email`` sleeps. The session stores both calls as aborted and
    drops the ticket's state change, so a retry creates the ticket again.
+
+Exits 1 if the bug reproduces and 0 if it does not (fixed).
 """
 
 from __future__ import annotations
@@ -65,7 +67,7 @@ async def run(agent: LlmAgent, abort: asyncio.Event | None = None) -> dict[str, 
     return dict(stored.state)
 
 
-async def scalar_merge() -> None:
+async def scalar_merge() -> bool:
     lock = asyncio.Lock()
 
     async def add_visit(slow: bool, tool_context: ToolContext) -> str:
@@ -79,9 +81,10 @@ async def scalar_merge() -> None:
     model = TwoCalls(calls=[("add_visit", {"slow": True}), ("add_visit", {"slow": False})])
     state = await run(LlmAgent(name="counter", model=model, tools=[add_visit]))
     print(f"1. two increments, stored visits={state.get('visits')} (expected 2)")
+    return state.get("visits") != 2
 
 
-async def abort_drops_finished_call() -> None:
+async def abort_drops_finished_call() -> bool:
     abort = asyncio.Event()
 
     async def create_ticket(tool_context: ToolContext) -> str:
@@ -102,8 +105,9 @@ async def abort_drops_finished_call() -> None:
     agent = LlmAgent(name="desk", model=model, tools=[create_ticket, send_email])
     state, _ = await asyncio.gather(run(agent, abort), abort_soon())
     print(f"2. create_ticket finished before the abort, stored state={state} (expected a ticket)")
+    return "ticket" not in state
 
 
 if __name__ == "__main__":
-    asyncio.run(scalar_merge())
-    asyncio.run(abort_drops_finished_call())
+    found = [asyncio.run(scalar_merge()), asyncio.run(abort_drops_finished_call())]
+    raise SystemExit(1 if any(found) else 0)

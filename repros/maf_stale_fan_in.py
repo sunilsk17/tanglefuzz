@@ -6,6 +6,8 @@ Run 1 sends only through branch ``a`` (branch ``b`` sends nothing), so the fan-i
 delivers ``['a:skip-b', 'a:two', 'b:two']`` to ``join``: one value from run 1. Matches
 the "stale fan-in on a reused workflow" entry for MAF #9849 in docs/SCOPE.md.
 agent-framework-core 1.20.0, 1.27.0 and 1.28.0 all show it.
+
+Exits 1 if the bug reproduces and 0 if it does not (fixed).
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ async def join(msgs: list[str], ctx: WorkflowContext[str, list[str]]) -> None:
     await ctx.yield_output(sorted(msgs))
 
 
-async def main() -> None:
+async def main() -> int:
     workflow = (
         WorkflowBuilder(start_executor=start)
         .add_fan_out_edges(start, [a, b])
@@ -47,7 +49,8 @@ async def main() -> None:
     second = (await workflow.run("two")).get_outputs()
     print("run 1:", first)
     print("run 2:", second, "(expected [['a:two', 'b:two']])")
+    return 0 if second == [["a:two", "b:two"]] else 1
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    raise SystemExit(asyncio.run(main()))

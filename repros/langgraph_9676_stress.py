@@ -8,8 +8,8 @@ When a pending write is lost, the resume runs that node a second time (#9676, #8
 The race needs a thread switch inside ``put_writes``, so it is rare at the default GIL
 switch interval. Usage: ``python repros/langgraph_9676_stress.py [runs] [switch_interval]``
 (defaults 3000 and 1e-6). The rate depends on the machine: LangGraph 1.3.3 gave 34/3000
-and 11/2000 at 1e-6, 0/3000 at 0.005. Always exits 0. tanglefuzz finds it on the first
-schedule: ``tests/adapters/lg_programs.py::hitl_parallel_exit``.
+and 11/2000 at 1e-6, 0/3000 at 0.005. Exits 1 if any run re-ran a node. tanglefuzz
+finds it on the first schedule: ``tests/adapters/lg_programs.py::hitl_parallel_exit``.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def run_once(thread_id: str) -> dict[str, int]:
     return dict(runs)
 
 
-def main() -> None:
+def main() -> int:
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
     sys.setswitchinterval(float(sys.argv[2]) if len(sys.argv) > 2 else 1e-6)
     bad = Counter(
@@ -66,7 +66,8 @@ def main() -> None:
         if r != {"a": 1, "b": 1}
     )
     print(f"{sum(bad.values())}/{runs} runs re-ran a node: {dict(bad)}")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

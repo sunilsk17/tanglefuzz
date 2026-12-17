@@ -6,21 +6,20 @@ scripted LLM and a hash embedder replace the providers. Run:
    before either inserts, so both pass the hash dedup and the fact is stored twice.
    Plain ``asyncio.gather`` is enough.
 2. #8254: ``update(id, text=...)`` and ``update(id, metadata=...)`` at once with plain
-   ``asyncio.gather``. Each update reads the whole payload and writes it back; the
-   metadata update usually finishes first and the text update then writes the old
-   metadata back, so the result is ``text='changed' tag=None``. On stock FAISS the run
-   sometimes raises ``ValueError: Vector ... not found`` (or ``Memory with id ... not
-   found``) instead: ``AsyncMemory`` runs store calls on worker threads and FAISS
-   ``update`` is ``delete`` then ``insert`` with no lock (not reported upstream as far as
-   we found). The second run makes the store's calls atomic (one lock, as in the #8254
-   report) and counts for the result; the metadata is lost in most runs, not all.
+   ``asyncio.gather``. Each update reads the whole payload and writes it back. On stock
+   FAISS the run often raises ``ValueError`` (``Vector ... not found`` or ``Memory with
+   id ... not found``) instead: ``AsyncMemory`` runs store calls on worker threads and
+   FAISS ``update`` is ``delete`` then ``insert`` with no lock (not reported upstream as
+   far as we found); that first run is informational. The counted run makes the store's
+   calls atomic (one lock, as in the #8254 report) and holds the first update between
+   its read and its write until the other update has written, so the stale payload is
+   written back on every run and one of the two updates is lost.
 3. #8252: two threads add a memory each to a sync ``Memory``. FAISS ``insert`` adds the
    vector, then takes positions from ``len(index_to_id)``. Events hold the first insert
    between the two steps while the second runs; the ids end up swapped and a search for
    one memory returns the other.
 
-Prints ``reproduced`` and exits 0 when all three show; otherwise prints how many did and
-exits 1 (the opposite convention to the other repros).
+Exits 1 if any of the three races reproduces and 0 if none does (fixed).
 """
 
 from __future__ import annotations
@@ -97,11 +96,35 @@ def make_atomic(store: Any) -> None:
         setattr(store, name, locked)
 
 
+def hold_first_update(store: Any) -> None:
+    """Hold the first update's read until the other update has written."""
+    holder: list[int] = []
+    written = threading.Event()
+    get, update = store.get, store.update
+
+    def held_get(*args: Any, **kwargs: Any) -> Any:
+        result = get(*args, **kwargs)
+        if not holder:
+            holder.append(threading.get_ident())
+            written.wait(5)
+        return result
+
+    def noted_update(*args: Any, **kwargs: Any) -> Any:
+        result = update(*args, **kwargs)
+        if holder and threading.get_ident() != holder[0]:
+            written.set()
+        return result
+
+    store.get, store.update = held_get, noted_update
+
+
 async def partial_updates(*, atomic: bool) -> tuple[str, Any]:
     memory = build(AsyncMemory)
     if atomic:
         make_atomic(memory.vector_store)
     memory_id = (await memory.add("original", user_id="u1", infer=False))["results"][0]["id"]
+    if atomic:
+        hold_first_update(memory.vector_store)
     await asyncio.gather(
         memory.update(memory_id, text="changed"),
         memory.update(memory_id, metadata={"tag": "kept"}),
@@ -151,23 +174,23 @@ def faiss_swap() -> dict[str, str]:
 
 
 def main() -> int:
-    bad = 0
+    found = 0
     texts = asyncio.run(duplicate_add())
     print(f"#6515 memories after two identical adds: {texts}")
-    bad += texts != ["Likes coffee"]
+    found += texts != ["Likes coffee"]
     try:
         text, tag = asyncio.run(partial_updates(atomic=False))
-        print(f"#8254 stock FAISS: text={text!r} tag={tag!r}")
+        print(f"#8254 stock FAISS (informational): text={text!r} tag={tag!r}")
     except ValueError as exc:
-        print(f"#8254 stock FAISS: concurrent updates raised {exc}")
+        print(f"#8254 stock FAISS (informational): concurrent updates raised {exc}")
     text, tag = asyncio.run(partial_updates(atomic=True))
     print(f"#8254 atomic store, after text and metadata updates: text={text!r} tag={tag!r}")
-    bad += (text, tag) != ("changed", "kept")
-    found = faiss_swap()
-    print(f"#8252 search results: {found}")
-    bad += any(query != hit for query, hit in found.items())
-    print("reproduced" if bad == 3 else f"{bad} of 3 reproduced")
-    return 0 if bad == 3 else 1
+    found += (text, tag) != ("changed", "kept")
+    hits = faiss_swap()
+    print(f"#8252 search results: {hits}")
+    found += any(query != hit for query, hit in hits.items())
+    print(f"{found} of 3 races reproduced")
+    return 1 if found else 0
 
 
 if __name__ == "__main__":

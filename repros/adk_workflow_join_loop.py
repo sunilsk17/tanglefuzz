@@ -5,6 +5,8 @@ iterations (adk-python#8011, open). Run: ``uv run python repros/adk_workflow_joi
 once. Iteration 1's ``slow_a`` finishes after the restart, so the join fires with
 ``a<iter1>`` and ``b<iter2>``, and iteration 2's ``slow_a`` then waits for a ``b`` that
 never comes.
+
+Exits 1 if the bug reproduces and 0 if it does not (fixed).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ def out(node_input: Any) -> None:
     outs.append(node_input)
 
 
-async def main() -> None:
+async def main() -> int:
     join = JoinNode(name="join")
     edges: list[Any] = [
         (START, x),
@@ -58,7 +60,8 @@ async def main() -> None:
         pass
     print(f"join delivered {outs}")
     print("expected      [{'b': 'b<iter2>', 'slow_a': 'a<iter2>'}]")
+    return 0 if outs == [{"b": "b<iter2>", "slow_a": "a<iter2>"}] else 1
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    raise SystemExit(asyncio.run(main()))
