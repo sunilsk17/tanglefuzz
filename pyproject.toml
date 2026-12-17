@@ -9,22 +9,41 @@ description = "Finds concurrency bugs in multi-agent AI frameworks by controllin
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Sunil Kumar" }]
-keywords = ["agents", "llm", "concurrency", "testing", "fuzzing", "jepsen", "pct"]
+keywords = [
+    "agents",
+    "llm",
+    "multi-agent",
+    "concurrency",
+    "testing",
+    "fuzzing",
+    "race-detection",
+    "pct",
+    "dpor",
+    "pytest",
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Framework :: AsyncIO",
     "Framework :: Pytest",
     "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/sunilsk17/tanglefuzz"
+Repository = "https://github.com/sunilsk17/tanglefuzz"
+Issues = "https://github.com/sunilsk17/tanglefuzz/issues"
+Changelog = "https://github.com/sunilsk17/tanglefuzz/blob/main/CHANGELOG.md"
 
 # Lower bounds are the oldest releases this project has run against.
 [project.optional-dependencies]
@@ -95,6 +114,22 @@ conflicts = [
 
 [tool.hatch.version]
 path = "src/tanglefuzz/_version.py"
+
+# The sdist carries what is needed to build and test: the package, tests, benchmark and
+# repros. Docs, research notes and the lock file stay in the repository.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/bench",
+    "/repros",
+    "/LICENSE",
+    "/NOTICE",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+]
+exclude = ["__pycache__", "*.py[cod]"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tanglefuzz"]

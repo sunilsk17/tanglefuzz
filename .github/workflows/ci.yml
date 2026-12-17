@@ -2,10 +2,16 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
@@ -15,6 +21,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -31,6 +39,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - run: uv sync --locked
       - run: uv run pytest
 
@@ -41,5 +51,42 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - run: uv sync --locked --no-default-groups --group dev --group crewai
       - run: uv run --no-default-groups --group dev --group crewai pytest
+
+  # Build the sdist and wheel, install the wheel (core only, no dev tools) in a clean
+  # virtual environment and smoke-test the CLI and the pytest entry point.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv build
+      - run: uvx twine check --strict dist/*
+      - name: Install the wheel in a clean venv
+        run: |
+          uv venv /tmp/smoke --python 3.11
+          uv pip install --python /tmp/smoke/bin/python dist/*.whl
+      - name: Smoke-test the CLI
+        run: |
+          /tmp/smoke/bin/tanglefuzz --version
+          /tmp/smoke/bin/tanglefuzz --help
+          # the planted lost update must be found: exit status 1 and a saved schedule
+          set +e
+          PYTHONPATH=. /tmp/smoke/bin/tanglefuzz run bench.programs.core:lost_update \
+            --schedules 20 --shrink --out /tmp/runs
+          status=$?
+          set -e
+          test "$status" -eq 1
+          /tmp/smoke/bin/tanglefuzz replay /tmp/runs/failure-shrunk-0.json || test $? -eq 1
+      - name: Check the pytest plugin entry point
+        run: >-
+          /tmp/smoke/bin/python -c "from importlib.metadata import entry_points;
+          assert [e.value for e in entry_points(group='pytest11') if e.name == 'tanglefuzz']
+          == ['tanglefuzz.pytest_plugin']"

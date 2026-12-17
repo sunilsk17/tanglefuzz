@@ -1,0 +1,46 @@
+name: Framework bug repro request
+description: Ask for (or contribute) a tanglefuzz program for a concurrency bug in a supported framework.
+labels: ["framework-repro"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use this for a suspected concurrency bug in LangGraph, the OpenAI Agents SDK,
+        Microsoft Agent Framework, Google ADK, CrewAI, the MCP Python SDK, mem0, LangMem or
+        another framework. If the bug can leak data across sessions, users or tenants, or
+        bypass an approval gate, report it privately to the framework's security channel
+        instead (see SECURITY.md).
+  - type: input
+    id: framework
+    attributes:
+      label: Framework and version
+      placeholder: "langgraph==1.3.3"
+    validations:
+      required: true
+  - type: input
+    id: upstream
+    attributes:
+      label: Upstream issue (if any)
+      placeholder: "https://github.com/<org>/<repo>/issues/<n>"
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Suspected race
+      description: >-
+        Which steps run concurrently, what shared state they touch, what you expected and
+        what you observed. Link the documentation that states the intended guarantee if
+        there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Program or repro so far
+      description: A stock-framework repro, or a tanglefuzz program if you have one.
+      render: python
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to add the program and a benchmark entry myself.
