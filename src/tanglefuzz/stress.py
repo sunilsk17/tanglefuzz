@@ -136,7 +136,7 @@ def run_stress(
     violations.extend(env.violations)
     violations.extend(run_checks(controller.history, [*checks, *env.checks]))
     options: dict[str, Any] = {}
-    if outcome_check is not False:
+    if outcome_check is not False and outcome_check is not None:
         options["outcome_check"] = True
     return ScheduleResult(
         strategy="stress",
