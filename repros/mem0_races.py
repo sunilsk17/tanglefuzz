@@ -6,15 +6,21 @@ scripted LLM and a hash embedder replace the providers. Run:
    before either inserts, so both pass the hash dedup and the fact is stored twice.
    Plain ``asyncio.gather`` is enough.
 2. #8254: ``update(id, text=...)`` and ``update(id, metadata=...)`` at once with plain
-   ``asyncio.gather``. On stock FAISS this usually raises ``ValueError: Vector ... not
-   found`` instead: ``AsyncMemory`` runs store calls on worker threads and FAISS
+   ``asyncio.gather``. Each update reads the whole payload and writes it back; the
+   metadata update usually finishes first and the text update then writes the old
+   metadata back, so the result is ``text='changed' tag=None``. On stock FAISS the run
+   sometimes raises ``ValueError: Vector ... not found`` (or ``Memory with id ... not
+   found``) instead: ``AsyncMemory`` runs store calls on worker threads and FAISS
    ``update`` is ``delete`` then ``insert`` with no lock (not reported upstream as far as
-   we found). With the store's calls made atomic (one lock, as in the #8254 report),
-   each update reads the whole payload and writes it back, and the text update is undone.
+   we found). The second run makes the store's calls atomic (one lock, as in the #8254
+   report) and counts for the result; the metadata is lost in most runs, not all.
 3. #8252: two threads add a memory each to a sync ``Memory``. FAISS ``insert`` adds the
    vector, then takes positions from ``len(index_to_id)``. Events hold the first insert
    between the two steps while the second runs; the ids end up swapped and a search for
    one memory returns the other.
+
+Prints ``reproduced`` and exits 0 when all three show; otherwise prints how many did and
+exits 1 (the opposite convention to the other repros).
 """
 
 from __future__ import annotations
