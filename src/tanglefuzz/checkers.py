@@ -120,35 +120,37 @@ def dependency_graph(history: History) -> list[Edge]:
 
 
 def _find_cycle(nodes: Iterable[str], edges: list[Edge]) -> list[Edge] | None:
-    """Return the edges of one cycle in the graph, or None."""
+    """Return the edges of one cycle in the graph, or None. Iterative, so long
+    dependency chains do not hit the recursion limit."""
     adj: dict[str, list[Edge]] = defaultdict(list)
     for e in edges:
         adj[e[0]].append(e)
     color: dict[str, int] = {}
-    stack: list[Edge] = []
-
-    def visit(node: str) -> list[Edge] | None:
-        color[node] = 1
-        for edge in adj[node]:
+    for root in sorted(set(nodes)):
+        if color.get(root, 0) != 0:
+            continue
+        color[root] = 1
+        path: list[Edge] = []  # edges from root to the node on top of the stack
+        stack: list[tuple[str, int]] = [(root, 0)]  # (node, next edge to try)
+        while stack:
+            node, i = stack[-1]
+            if i == len(adj[node]):
+                color[node] = 2
+                stack.pop()
+                if path:
+                    path.pop()
+                continue
+            stack[-1] = (node, i + 1)
+            edge = adj[node][i]
             nxt = edge[1]
             if color.get(nxt) == 1:
-                stack.append(edge)
-                start = next(i for i, e in enumerate(stack) if e[0] == nxt)
-                return stack[start:]
+                cycle = [*path, edge]
+                start = next(j for j, e in enumerate(cycle) if e[0] == nxt)
+                return cycle[start:]
             if color.get(nxt, 0) == 0:
-                stack.append(edge)
-                found = visit(nxt)
-                if found is not None:
-                    return found
-                stack.pop()
-        color[node] = 2
-        return None
-
-    for node in sorted(set(nodes)):
-        if color.get(node, 0) == 0:
-            found = visit(node)
-            if found is not None:
-                return found
+                color[nxt] = 1
+                path.append(edge)
+                stack.append((nxt, 0))
     return None
 
 
@@ -312,13 +314,19 @@ def tool_effect_order(history: History) -> list[Violation]:
 
 def effect_ledger(history: History) -> list[Violation]:
     """Every executed tool effect appears exactly once in persisted history, and nothing
-    is persisted that never executed. Only checked when the run recorded persistence."""
+    is persisted that never executed. A call that failed or ended indeterminate (cancelled
+    mid-flight) is not required to be persisted, but may be (with its error result), so it
+    is neither a lost effect nor a phantom record. Only checked when the run recorded
+    persistence."""
     executed: dict[str, list[int]] = defaultdict(list)
+    attempted: set[str] = set()  # failed or indeterminate: may have a persisted result
     persisted: dict[str, list[int]] = defaultdict(list)
     snapshot = False
     for op in history:
         if op.f == "tool" and op.type is OpType.OK and op.key is not None:
             executed[op.key].append(op.index)
+        elif op.f == "tool" and op.type in (OpType.FAIL, OpType.INFO) and op.key is not None:
+            attempted.add(op.key)
         elif op.f == "persist":
             snapshot = True
             if op.key is not None:
@@ -342,7 +350,7 @@ def effect_ledger(history: History) -> list[Violation]:
                     "duplicate-record", f"tool call {call} persisted {len(idx)} times", tuple(idx)
                 )
             )
-        if call not in executed:
+        if call not in executed and call not in attempted:
             out.append(
                 Violation("phantom-record", f"tool call {call} persisted but never ran", tuple(idx))
             )
@@ -549,6 +557,11 @@ def approval_integrity(history: History) -> list[Violation]:
     return out
 
 
+def _tolerance(scale: float) -> float:
+    """Float rounding slack for budget arithmetic (0.1 + 0.2 debited from 0.3)."""
+    return 1e-9 * max(1.0, abs(scale))
+
+
 def budget_invariant(history: History) -> list[Violation]:
     """Shared numeric budgets never go negative, and every recorded balance adds up.
 
@@ -562,7 +575,8 @@ def budget_invariant(history: History) -> list[Violation]:
       therefore record each debit before, and in the same step as, the balance that
       reflects it.
 
-    At most one violation of each kind is reported per budget.
+    Comparisons allow a relative float rounding slack of 1e-9. At most one violation of
+    each kind is reported per budget.
     """
     initial: dict[str, tuple[float, int]] = {}
     spent: dict[str, float] = defaultdict(float)
@@ -579,7 +593,7 @@ def budget_invariant(history: History) -> list[Violation]:
             spent[op.key] += float(value["debit"])
             if op.key in initial and op.key not in overdrawn:
                 left = initial[op.key][0] - spent[op.key]
-                if left < 0:
+                if left < -_tolerance(initial[op.key][0]):
                     overdrawn.add(op.key)
                     out.append(
                         Violation(
@@ -591,7 +605,8 @@ def budget_invariant(history: History) -> list[Violation]:
                     )
         else:
             balance = float(value["balance"])
-            if balance < 0 and op.key not in overdrawn:
+            scale = initial[op.key][0] if op.key in initial else balance
+            if balance < -_tolerance(scale) and op.key not in overdrawn:
                 overdrawn.add(op.key)
                 out.append(
                     Violation(
@@ -602,7 +617,7 @@ def budget_invariant(history: History) -> list[Violation]:
                 continue
             start, opened = initial[op.key]
             expected = start - spent[op.key]
-            if abs(balance - expected) > 1e-9 * max(1.0, abs(expected)):
+            if abs(balance - expected) > _tolerance(expected):
                 mismatched.add(op.key)
                 out.append(
                     Violation(

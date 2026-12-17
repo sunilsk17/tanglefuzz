@@ -188,3 +188,37 @@ def test_event_loop_inside_thread_mode() -> None:
     assert 0 < len(report.failures) < 30, report.summary()
     assert report.failures[0].deterministic is True
     assert {v.kind for v in report.failures[0].violations} >= {"G-single", "invariant"}
+
+
+def test_join_current_thread_raises_like_threading() -> None:
+    def program(env: tf.Env) -> None:
+        errors: list[str] = []
+
+        def body() -> None:
+            try:
+                threading.current_thread().join()
+            except RuntimeError as exc:
+                errors.append(str(exc))
+
+        t = threading.Thread(target=body)
+        t.start()
+        t.join()
+        env.invariant(errors == ["cannot join current thread"], f"got {errors}")
+
+    result = tf.run_schedule(program, tf.Fifo(), seed=0, block_timeout=2)
+    assert result.violations == []
+
+
+def test_executor_shutdown_cancel_futures_cancels_queued_work() -> None:
+    def program(env: tf.Env) -> None:
+        ran: list[int] = []
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        futures = [pool.submit(ran.append, i) for i in range(3)]
+        pool.shutdown(wait=True, cancel_futures=True)
+        env.invariant(len(ran) <= 1, f"queued work ran after cancel_futures: {ran}")
+        env.invariant(
+            all(f.cancelled() for f in futures[len(ran) :]), "queued futures not cancelled"
+        )
+
+    result = tf.run_schedule(program, tf.Fifo(), seed=0)
+    assert result.violations == []

@@ -459,6 +459,8 @@ def _join(self: threading.Thread, timeout: float | None = None) -> None:
     if tc is None or ts is None:
         _real_join(self, timeout)
         return
+    if self is threading.current_thread():
+        raise RuntimeError("cannot join current thread")
     if tc.block_until(lambda: ts.done, f"join:{ts.name}", timeout):
         _real_join(self)  # the OS thread is finishing; nothing else runs meanwhile
 
@@ -487,11 +489,14 @@ def _submit(
         return _real_submit(self, fn, *args, **kw)
     if self._shutdown:
         raise RuntimeError("cannot schedule new futures after shutdown")
-    state = self.__dict__.setdefault("_tanglefuzz", {"queue": [], "running": 0, "threads": []})
+    state = self.__dict__.setdefault(
+        "_tanglefuzz", {"queue": [], "running": 0, "threads": [], "futures": []}
+    )
     cap = self._max_workers
     future: concurrent.futures.Future[Any] = concurrent.futures.Future()
     ticket = object()
     state["queue"].append(ticket)
+    state["futures"].append(future)
 
     def work() -> None:
         tc_ = _active()
@@ -531,6 +536,9 @@ def _shutdown(
     self: concurrent.futures.ThreadPoolExecutor, wait: bool = True, *, cancel_futures: bool = False
 ) -> None:
     state = self.__dict__.get("_tanglefuzz")
+    if cancel_futures and state is not None:
+        for future in state["futures"]:
+            future.cancel()  # only succeeds for work that has not started
     if wait and state is not None and _active() is not None:
         for thread in state["threads"]:
             thread.join()

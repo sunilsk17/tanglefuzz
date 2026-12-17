@@ -8,6 +8,7 @@ fresh state.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import importlib
 import inspect
@@ -230,7 +231,7 @@ def run_schedule(
             try:
                 if isinstance(controller, ThreadController):
                     run_env = env
-                    controller.drive(lambda: program(run_env))
+                    controller.drive(lambda: _run_sync(program, run_env))
                 else:
                     assert loop is not None
                     loop.run_until_complete(controller.drive(program(env)))  # type: ignore[arg-type]
@@ -240,7 +241,8 @@ def run_schedule(
             except ScheduleDiverged as exc:
                 error = f"ScheduleDiverged: {exc}"
                 violations.append(Violation("schedule-diverged", str(exc)))
-            except Exception as exc:
+            except (Exception, asyncio.CancelledError) as exc:
+                # CancelledError: the main task was cancelled or awaited a cancelled task
                 error = f"{type(exc).__name__}: {exc}"
                 tb = "".join(traceback.format_exception(exc))
                 violations.append(Violation("crash", error, details={"traceback": tb}))
@@ -267,6 +269,19 @@ def run_schedule(
         error=error,
         target=target_name(program),
     )
+
+
+def _run_sync(program: Program, env: Env) -> Any:
+    """Run a thread-mode program. A plain function that returns a coroutine (a lambda
+    around an async program) would otherwise drop it unrun and pass silently."""
+    result = program(env)
+    if inspect.iscoroutine(result):
+        result.close()
+        raise TypeError(
+            "program returned a coroutine: pass the async function itself (or an async "
+            "wrapper) so it runs on the controlled event loop"
+        )
+    return result
 
 
 def replay(

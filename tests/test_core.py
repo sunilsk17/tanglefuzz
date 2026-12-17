@@ -293,3 +293,28 @@ def test_task_cancelled_at_a_gate_is_unscheduled() -> None:
         result = tf.run_schedule(cancelled_while_parked, tf.make_strategy("pos"), seed=seed)
         assert [v.kind for v in result.violations] == ["crash"]
         assert "ValueError" in result.violations[0].message
+
+
+async def awaits_cancelled_task(env: tf.Env) -> None:
+    child = asyncio.create_task(asyncio.sleep(1))
+    await asyncio.sleep(0)
+    child.cancel()
+    await child  # re-raises CancelledError in main
+
+
+def test_main_cancelled_is_a_crash_not_an_escape() -> None:
+    result = tf.run_schedule(awaits_cancelled_task, tf.Fifo(), seed=0)
+    assert [v.kind for v in result.violations] == ["crash"]
+    assert "CancelledError" in (result.error or "")
+
+
+async def _invariant_fails(env: tf.Env) -> None:
+    env.invariant(False, "should be seen")
+
+
+def test_sync_wrapper_returning_coroutine_is_reported() -> None:
+    # a lambda around an async program is not a coroutine function: it runs in thread
+    # mode, and its coroutine must not be silently dropped
+    result = tf.run_schedule(lambda env: _invariant_fails(env), tf.Fifo(), seed=0)
+    assert [v.kind for v in result.violations] == ["crash"]
+    assert "coroutine" in (result.error or "")

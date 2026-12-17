@@ -125,3 +125,33 @@ def test_ledger_with_empty_snapshot_reports_lost_effect() -> None:
     assert checkers.effect_ledger(h) == []  # nothing inspected: no claim
     h.record("main", OpType.OK, "persist", key=None)
     assert [v.kind for v in checkers.effect_ledger(h)] == ["lost-effect"]
+
+
+def test_ledger_persisted_failed_or_indeterminate_call_is_not_phantom() -> None:
+    # a failed or cancelled call ran (or may have): its persisted result is no phantom
+    h = History()
+    tool(h, "c1", ok=False)
+    h.record("t", OpType.INFO, "tool", key="c2", value={"name": "c2"})
+    h.record("t", OpType.OK, "persist", key="c1")
+    h.record("t", OpType.OK, "persist", key="c2")
+    assert checkers.effect_ledger(h) == []
+
+
+def test_budget_float_rounding_is_not_an_overdraw() -> None:
+    h = History()
+    h.record("a", OpType.INVOKE, "budget", key="b", value={"initial": 0.3})
+    h.record("a", OpType.OK, "budget", key="b", value={"debit": 0.1})
+    h.record("a", OpType.OK, "budget", key="b", value={"debit": 0.2})
+    h.record("a", OpType.INFO, "budget", key="b", value={"balance": 0.3 - 0.1 - 0.2})
+    assert checkers.budget_invariant(h) == []
+    h.record("a", OpType.OK, "budget", key="b", value={"debit": 0.01})
+    assert kinds(checkers.budget_invariant(h)) == ["budget-overdraw"]
+
+
+def test_serializability_handles_long_write_chains() -> None:
+    h = History()
+    for i in range(5000):
+        w(h, f"t{i}", "x", f"w{i}")
+    assert checkers.serializability(h) == []
+    r(h, "t0", "x", "w4999")  # t0 read the last version: a G1c cycle through 5000 txns
+    assert kinds(checkers.serializability(h)) == ["G1c"]

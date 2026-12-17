@@ -540,7 +540,7 @@ def register_runtime_patch(patch: RuntimePatch) -> RuntimePatch:
 def deterministic_runtime(seed: int, loop: Clock) -> Iterator[random.Random]:
     """Seed ``random``, make ``uuid.uuid4`` seeded and make ``time.time`` virtual for
     the duration of one schedule. Best effort: code that imported these names directly
-    is not covered, which the double-replay check reports."""
+    is not covered, which the replay check of ``explore(verify=True)`` reports."""
     rng = random.Random(seed)
     state = random.getstate()
     random.seed(seed)
