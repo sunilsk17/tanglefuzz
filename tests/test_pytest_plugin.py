@@ -59,3 +59,31 @@ def test_marked_tests_pass(pytester: pytest.Pytester) -> None:
 
 def test_state_snapshot_api_exists() -> None:
     assert hasattr(tf.SharedState("x", {}), "snapshot")
+
+
+OUTCOME = """
+import asyncio
+import pytest
+import tanglefuzz as tf
+from tanglefuzz.events import GateKind
+
+@pytest.mark.tanglefuzz(strategy="pos", schedules=30, outcome_check=True, checks="default")
+async def test_plain_cart(tf_env):
+    cart = {"items": 0}
+
+    async def agent():
+        items = cart["items"]
+        await tf.gate(GateKind.LLM_DELIVER)
+        cart["items"] = items + 1
+
+    await asyncio.gather(agent(), agent())
+    tf_env.outcome(cart)
+"""
+
+
+def test_outcome_check_failure_is_shrunk(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(test_outcome=OUTCOME)
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*kinds: outcome-not-serializable (shrunk from*"])
+    result.stdout.no_fnmatch_line("*could not shrink*")

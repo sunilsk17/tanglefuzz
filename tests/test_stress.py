@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from typing import Any
 
 import tanglefuzz as tf
 from tanglefuzz import controller as ctl
@@ -70,3 +71,10 @@ def test_stress_outcome_check_clean_and_off_by_default() -> None:
     assert run_stress(serial, seed=3, jitter=0.0, outcome_check=True).violations == []
     plain = run_stress(lost_update_outcome, seed=0, jitter=0.0, checks=())
     assert plain.violations == []
+
+
+def test_stress_outcome_check_none_means_off() -> None:
+    off: Any = None
+    result = run_stress(lost_update_outcome, seed=0, jitter=0.0, checks=(), outcome_check=off)
+    assert result.violations == []
+    assert result.options == {}  # a replay must not turn the oracle on

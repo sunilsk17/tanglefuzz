@@ -33,9 +33,10 @@ Two steps are independent when neither touches everything, and neither writes a 
 the other reads or writes. Reads of the same key commute; different keys commute.
 
 The reduction is sound relative to this model. It is not sound for effects that a step
-has outside it: unrecorded Python side effects in a step whose gate has a key, and the
-real-time order between transactions on different keys that ``stale_reads`` uses. See
-docs/features/search.md.
+has outside it: unrecorded Python side effects in a step whose gate has a key, the
+real-time order between transactions on different keys that ``stale_reads`` uses, and a
+cancel that disables nothing in the explored run (its target had already finished) but
+would in another order. See docs/features/search.md.
 """
 
 from __future__ import annotations
@@ -316,14 +317,14 @@ class DPOR(Strategy):
             return NOTHING  # only what the step records (opt-in, see the class docstring)
         return gate_footprint(event)
 
-    def _close_step(self, k: int, next_enabled: set[int] | None) -> None:
+    def _close_step(self, k: int, next_enabled: set[int]) -> None:
         """Record the observed footprint of step ``k`` once it has run."""
         history = getattr(self._controller, "history", None)
         end = self._history_len()
         ops = [history[i] for i in range(self._marks[k], end)] if history is not None else []
         event = self._events[k]
         fp = self._gate_footprint(event) | ops_footprint(ops)
-        if next_enabled is not None and (self._enabled_at[k] - {event.id}) - next_enabled:
+        if (self._enabled_at[k] - {event.id}) - next_enabled:
             fp = EVERYTHING  # it disabled (cancelled) another pending event
         self._fps.append(fp)
         if k < len(self._path) and (self._blocked_at is None or k < self._blocked_at):
@@ -344,7 +345,9 @@ class DPOR(Strategy):
         self._running = False
         self.runs += 1
         if self._events and len(self._fps) < len(self._events):
-            self._close_step(len(self._events) - 1, None)
+            # The run is over: events still pending after its last step never ran, so
+            # that step disabled them (as ``_analyze_races`` assumes too).
+            self._close_step(len(self._events) - 1, set())
         if self._blocked_at is not None:
             self.blocked_runs += 1
         if self._diverged:

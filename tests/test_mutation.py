@@ -175,3 +175,32 @@ def test_classify_crash_rules() -> None:
 )  # fmt: skip
 def test_families(kind: str, family: str) -> None:
     assert mutation.family(kind) == family
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--only", "no-such-entry"], "no twin"),
+        (["--operators", "NoSuchOperator"], "unknown operator"),
+    ],
+)
+def test_bad_selection_is_a_usage_error(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        mutation.main(argv)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_a_mutant_that_fails_to_load_leaves_nothing_behind() -> None:
+    import linecache
+    import sys
+
+    from tanglefuzz.mutate import load_module
+
+    before_modules, before_lines = set(sys.modules), set(linecache.cache)
+    with pytest.raises(ZeroDivisionError):
+        load_module("x = 1 / 0\n", "bench.programs.core", tag="broken")
+    assert set(sys.modules) == before_modules
+    assert set(linecache.cache) - before_lines == set()

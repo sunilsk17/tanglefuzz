@@ -445,8 +445,8 @@ class OutcomeOracle:
             self.intra_samples,
             self.max_steps,
             self.block_timeout,
-            id(self.normalize),
-            tuple(sorted((k, v if isinstance(v, str) else id(v)) for k, v in self.fields.items())),
+            self.normalize,  # the objects themselves: an id can be reused once they are freed
+            tuple(sorted(self.fields.items(), key=lambda item: item[0])),
         )
 
     def reference(self, seed: int) -> SerialOutcomes:

@@ -247,6 +247,40 @@ def test_dpor_tries_the_event_a_cancel_disables() -> None:
     assert reduced.failures
 
 
+async def last_step_cancels(env: tf.Env) -> None:
+    """The last step of a run reads ``y`` and then cancels the other agent's pending
+    write. Only the order "canceller first" leaves the other agent with no effect, so
+    dpor must see that step as dependent on the other agent's read of ``y``."""
+    state = env.state(initial={"x": 0, "y": 0})
+    tasks: list[asyncio.Task[None]] = []
+    effects: list[str] = []
+
+    async def worker() -> None:
+        await state.get("y")
+        effects.append("read")
+        await state.set("x", 1)
+
+    async def canceller() -> None:
+        await state.get("y")
+        tasks[0].cancel()
+
+    tasks.append(asyncio.ensure_future(worker()))
+    tasks.append(asyncio.ensure_future(canceller()))
+    await asyncio.gather(*tasks, return_exceptions=True)
+    env.invariant(bool(effects), "the worker was cancelled before it did anything")
+
+
+def test_dpor_sees_a_cancel_in_the_last_step() -> None:
+    # Seed 0 tries the worker's read first; the canceller's read then cancels the
+    # worker's pending write in the run's last step, which must count as disabling.
+    for seed in (0, 1):
+        report = tf.explore(
+            last_step_cancels, strategy="dpor", schedules=100, seed=seed, stop_after=None
+        )
+        assert report.exhausted
+        assert report.failures, seed
+
+
 # --- seeding ---------------------------------------------------------------------
 
 

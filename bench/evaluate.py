@@ -10,6 +10,9 @@ For every entry and strategy, runs ``--seeds`` independent explorations of
 * hit: the share of all schedules that show it;
 * twin FP: the share of the twin's schedules with any violation (should be 0).
 
+Rates are over the schedules that ran: ``dpor`` and ``dfs`` stop early once they have
+exhausted the schedule space.
+
 Usage::
 
     python -m bench.evaluate [--seeds 20] [--schedules 50] [--only lg-] \
@@ -86,13 +89,13 @@ class Cell:
 
     @property
     def hit_rate(self) -> float:
-        return self.hits / self.schedules
+        return self.hits / self.schedules if self.schedules else 0.0
 
     @property
     def twin_fp(self) -> float | None:
         if self.twin_failures is None:
             return None
-        return self.twin_failures / self.twin_schedules
+        return self.twin_failures / self.twin_schedules if self.twin_schedules else 0.0
 
 
 def load(target: str) -> Any:
@@ -131,12 +134,13 @@ def evaluate_cell(
         )
 
     started = time.perf_counter()
-    found = hits = 0
+    found = hits = ran = twin_ran = 0
     first: list[int] = []
     twin_failures = 0
     for s in range(seeds):
         base = s * 100_000
         report = run(bug, base)
+        ran += report.schedules_run
         matching = sorted(
             f.seed - base for f in report.failures if {v.kind for v in f.violations} & entry.kinds
         )
@@ -146,6 +150,7 @@ def evaluate_cell(
             first.append(matching[0] + 1)
         if twin is not None:
             report = run(twin, base)
+            twin_ran += report.schedules_run
             twin_failures += len(report.failures)
     return Cell(
         entry=entry.id,
@@ -154,9 +159,9 @@ def evaluate_cell(
         found=found,
         first=first,
         hits=hits,
-        schedules=seeds * schedules,
+        schedules=ran,
         twin_failures=twin_failures if twin is not None else None,
-        twin_schedules=seeds * schedules if twin is not None else 0,
+        twin_schedules=twin_ran,
         seconds=time.perf_counter() - started,
     )
 
@@ -170,8 +175,8 @@ def markdown(cells: Sequence[Cell], skipped: dict[str, str], seeds: int, schedul
     by = {(c.entry, c.strategy): c for c in cells}
     entries = list(dict.fromkeys(c.entry for c in cells))
     lines = [
-        f"{seeds} explorations x {schedules} schedules per cell. Each cell: found rate / "
-        "mean schedules to first find / per-schedule hit rate.",
+        f"{seeds} explorations x up to {schedules} schedules per cell. Each cell: found rate / "
+        "mean schedules to first find / per-schedule hit rate (over the schedules run).",
         "",
         "| entry | " + " | ".join(strategies) + " | twin FP |",
         "|---|" + "---|" * (len(strategies) + 1),
@@ -224,6 +229,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.merge:
         return _merge(args.merge, args.md_out, args.json_out)
     strategies = [s for s in args.strategies.split(",") if s]
+    known = {**STRATEGIES, **ABLATIONS, **SEARCH}
+    for strategy in strategies:
+        name, _, level = strategy.partition("@")
+        if name not in known or (level and level not in GATE_LEVELS):
+            parser.error(f"unknown strategy {strategy!r}; known: {', '.join(known)}")
+    if not any(entry.id.startswith(args.only) for entry in ENTRIES):
+        parser.error(f"--only {args.only!r} matches no entry")
     cells: list[Cell] = []
     skipped: dict[str, str] = {}
     for entry in ENTRIES:

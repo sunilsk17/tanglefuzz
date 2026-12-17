@@ -81,3 +81,25 @@ def test_outcome_eval_on_core_lost_update() -> None:
     assert row is not None
     assert (row.found, row.twin_fp, row.units) == (1, 0, 2)
     assert "Oracle found 1/1 bugs" in outcome_eval.markdown([row], [], 1, 10)
+
+
+def test_rates_count_the_schedules_that_ran() -> None:
+    """dpor stops when it has exhausted the space; the hit rate and twin FP must be over
+    the schedules it ran, not the budget."""
+    cell = evaluate.evaluate_cell(by_id("core-lost-update"), "dpor", seeds=1, schedules=500)
+    assert cell.schedules < 500
+    assert cell.twin_schedules < 500
+    assert 0 < cell.hits <= cell.schedules
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [(["--only", "no-such-entry"], "no entry"), (["--strategies", "nope"], "unknown strategy")],
+)
+def test_evaluate_bad_selection_is_a_usage_error(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        evaluate.main(argv)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err

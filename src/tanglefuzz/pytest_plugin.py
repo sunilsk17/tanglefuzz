@@ -14,10 +14,11 @@ and reported with its trace and the command that replays it. Other fixtures are
 resolved once by pytest and passed to every schedule; a saved schedule can be replayed
 from the command line when ``tf_env`` is the test's only argument.
 
-Marker options: ``strategy`` (fifo, random, pct, pos; default pos), ``schedules``
-(default 100), ``seed`` (0), ``checks`` ("default" or "all", which adds the tool-order
-check), ``depth`` (PCT), ``max_steps``, ``block_timeout`` (thread mode), ``shrink``
-(default True). ``--tanglefuzz-schedules`` and ``--tanglefuzz-seed`` override them.
+Marker options: ``strategy`` (fifo, random, pct, pos, dpor, dfs, cover; default pos),
+``schedules`` (default 100), ``seed`` (0), ``checks`` ("default" or "all", which adds
+the tool-order and session checks), ``outcome_check`` (True or an ``OutcomeOracle``),
+``depth`` (PCT), ``max_steps``, ``block_timeout`` (thread mode), ``shrink`` (default
+True). ``--tanglefuzz-schedules`` and ``--tanglefuzz-seed`` override them.
 """
 
 from __future__ import annotations
@@ -28,8 +29,8 @@ from typing import Any
 
 import pytest
 
-from tanglefuzz.checkers import ALL_CHECKS, DEFAULT_CHECKS
-from tanglefuzz.explore import Env, explore
+from tanglefuzz.checkers import ALL_CHECKS, DEFAULT_CHECKS, Checker
+from tanglefuzz.explore import Env, explore, with_outcome_check
 from tanglefuzz.shrink import shrink
 
 
@@ -73,7 +74,8 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
     seed = config.getoption("--tanglefuzz-seed")
     seed = int(opts.pop("seed", 0)) if seed is None else seed
     opts.pop("seed", None)
-    checks = ALL_CHECKS if opts.pop("checks", "default") == "all" else DEFAULT_CHECKS
+    all_checks = opts.pop("checks", "default") == "all"
+    checks: tuple[Checker, ...] = ALL_CHECKS if all_checks else DEFAULT_CHECKS
     do_shrink = bool(opts.pop("shrink", True))
     strategy = str(opts.pop("strategy", "pos"))
     max_steps = int(opts.pop("max_steps", 10_000))
@@ -92,6 +94,11 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
 
     program.__module__ = func.__module__
     program.__qualname__ = func.__qualname__
+    outcome_check = opts.pop("outcome_check", False)
+    if outcome_check is not False and outcome_check is not None:
+        # one oracle for exploring and shrinking, so the shrinker checks the same kinds
+        checks = with_outcome_check(program, checks, outcome_check, max_steps, block_timeout)
+        outcome_check = True
     report = explore(
         program,
         strategy=strategy,
@@ -100,6 +107,7 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
         checks=checks,
         max_steps=max_steps,
         block_timeout=block_timeout,
+        outcome_check=outcome_check,
         **opts,
     )
     if report.ok:
@@ -114,7 +122,7 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
             failure, note = shrunk.result, f" ({shrunk.summary()})"
         except ValueError:
             note = " (could not shrink: the failure does not reproduce under guided replay)"
-    if checks is ALL_CHECKS:
+    if all_checks:
         failure.options["checks"] = "all"
     out = Path(config.getoption("--tanglefuzz-out"))
     name = pyfuncitem.name.replace("/", "_").replace("[", "_").replace("]", "")
