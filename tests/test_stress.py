@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import threading
 from typing import Any
 
@@ -78,3 +79,21 @@ def test_stress_outcome_check_none_means_off() -> None:
     result = run_stress(lost_update_outcome, seed=0, jitter=0.0, checks=(), outcome_check=off)
     assert result.violations == []
     assert result.options == {}  # a replay must not turn the oracle on
+
+
+async def waits_forever(env: tf.Env) -> None:
+    await asyncio.Event().wait()
+
+
+async def raises_its_own_timeout(env: tf.Env) -> None:
+    raise TimeoutError("the program's own")
+
+
+def test_stress_times_out_a_hanging_async_program() -> None:
+    result = run_stress(waits_forever, seed=0, timeout=0.2)
+    assert [v.kind for v in result.violations] == ["stress-timeout"]
+
+
+def test_stress_program_timeout_is_a_crash_not_a_stress_timeout() -> None:
+    result = run_stress(raises_its_own_timeout, seed=0, timeout=5)
+    assert [v.kind for v in result.violations] == ["crash"]

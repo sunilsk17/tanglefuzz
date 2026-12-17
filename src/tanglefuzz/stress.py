@@ -100,9 +100,15 @@ def run_stress(
     outcome_check: bool | OutcomeOracle = False,
     max_steps: int = 10_000,
     block_timeout: float = 10.0,
+    timeout: float | None = 30.0,
 ) -> ScheduleResult:
     """Run ``program`` once without schedule control, with gate delays drawn from
     ``seed``. Thread interleavings and loop timing still vary from run to run.
+
+    Stress runs use real time, so a program that waits for something that never comes
+    (a lost response, a deadlock) would hang. An async program is cancelled after
+    ``timeout`` seconds of wall-clock time (``None``: no limit) and the run reports a
+    ``stress-timeout`` violation; its history up to then is still checked.
 
     ``outcome_check`` (as for :func:`~tanglefuzz.explore`) compares the outcome the run
     declares with the program's serial outcomes for ``seed``. The serial reference set
@@ -122,7 +128,25 @@ def run_stress(
             env = Env(controller, program_rng, seed)
             try:
                 if inspect.iscoroutinefunction(program):
-                    asyncio.run(program(env))
+                    run_env = env
+                    expired = False
+
+                    async def bounded() -> None:
+                        nonlocal expired
+                        limit = asyncio.timeout(timeout)
+                        try:
+                            async with limit:
+                                await program(run_env)
+                        finally:
+                            expired = limit.expired()
+
+                    try:
+                        asyncio.run(bounded())
+                    except TimeoutError:
+                        if not expired:
+                            raise  # the program's own timeout: a crash, below
+                        error = f"stress-timeout: not done within {timeout} s of real time"
+                        violations.append(Violation("stress-timeout", error))
                 else:
                     program(env)
             except Exception as exc:
