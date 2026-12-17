@@ -99,3 +99,16 @@ def test_sync_durability_does_not_order_writes() -> None:
     report = tf.explore(p.sync_durability_write_order, strategy="pos", schedules=30)
     assert "stored before 1 write(s) of its parent" in str(report.failures[0].violations)
     assert report.failures[0].deterministic is True
+
+
+def test_agent_middleware_without_langchain(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    from tanglefuzz.adapters import langgraph as tlg
+
+    pytest.importorskip("langchain.agents.middleware")
+    assert hasattr(tlg.agent_middleware(), "awrap_tool_call")
+    # tanglefuzz[langgraph] does not install langchain (create_agent lives there)
+    monkeypatch.setitem(sys.modules, "langchain.agents.middleware", None)
+    with pytest.raises(ImportError, match=r"agent_middleware needs langchain: pip install"):
+        tlg.agent_middleware()
