@@ -33,7 +33,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 27.201601333000326
+   "seconds": 30.76017415000024
   },
   {
    "entry": "crew-parallel-listeners",
@@ -66,7 +66,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 28.59858979799992
+   "seconds": 31.328267083000355
   },
   {
    "entry": "crew-parallel-listeners",
@@ -99,7 +99,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 29.07087908099993
+   "seconds": 31.228835034999975
   },
   {
    "entry": "crew-parallel-listeners",
@@ -132,7 +132,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 27.301976993999688
+   "seconds": 31.960889152999698
   },
   {
    "entry": "crew-parallel-listeners",
@@ -165,7 +165,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 29.14699580300021
+   "seconds": 31.837970136999502
   },
   {
    "entry": "crew-parallel-listeners",
@@ -198,7 +198,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 29.091737382000247
+   "seconds": 30.93528750399946
   },
   {
    "entry": "crew-parallel-listeners",
@@ -231,7 +231,7 @@
    "schedules": 1000,
    "twin_failures": 0,
    "twin_schedules": 1000,
-   "seconds": 29.52253769300023
+   "seconds": 30.54673015299977
   },
   {
    "entry": "crew-async-same-agent",
@@ -264,7 +264,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 45.456742186000156
+   "seconds": 45.18985793799948
   },
   {
    "entry": "crew-async-same-agent",
@@ -297,7 +297,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 40.82974654100008
+   "seconds": 43.263796910000565
   },
   {
    "entry": "crew-async-same-agent",
@@ -330,7 +330,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 40.15866377500015
+   "seconds": 44.900325579999844
   },
   {
    "entry": "crew-async-same-agent",
@@ -363,7 +363,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 40.75306343500006
+   "seconds": 45.74414394099949
   },
   {
    "entry": "crew-async-same-agent",
@@ -396,7 +396,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 43.759392516999924
+   "seconds": 45.830927633999636
   },
   {
    "entry": "crew-async-same-agent",
@@ -429,7 +429,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 56.4758726
+   "seconds": 57.544116576000306
   },
   {
    "entry": "crew-async-same-agent",
@@ -462,7 +462,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 42.80421010700002
+   "seconds": 46.063716720999764
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -495,7 +495,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 52.756099847000314
+   "seconds": 64.21122832899982
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -528,7 +528,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 53.66911657799983
+   "seconds": 61.5721120219996
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -561,7 +561,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 52.26198167800021
+   "seconds": 55.081415013999504
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -594,7 +594,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 47.94700717100022
+   "seconds": 54.80337973600035
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -627,7 +627,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 50.5044028289999
+   "seconds": 55.950338847999774
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -660,7 +660,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 58.9337227179999
+   "seconds": 64.28295747700031
   },
   {
    "entry": "crew-failed-async-sibling",
@@ -693,7 +693,7 @@
    "schedules": 1000,
    "twin_failures": null,
    "twin_schedules": 0,
-   "seconds": 50.39384128099982
+   "seconds": 55.02780047000033
   }
  ],
  "skipped": {}
