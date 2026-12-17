@@ -35,6 +35,7 @@ from tanglefuzz.controller import Clock, current, gate, register_runtime_patch
 from tanglefuzz.events import GateKind
 
 _BATCHES = "adk.batches"
+_RESPONSES = "adk.responses"
 
 
 @register_runtime_patch
@@ -114,6 +115,9 @@ class ScriptedLlm(BaseLlm):
         batch = f"resp_{self.turns}"
         ctl = current()
         if ctl is not None:
+            # one id per response in the run: the turn count alone is shared by models
+            responses = ctl.meta[_RESPONSES] = ctl.meta.get(_RESPONSES, 0) + 1
+            batch = f"resp_{responses}"
             batches = ctl.meta.setdefault(_BATCHES, {})
             index = 0
             for part in parts:
