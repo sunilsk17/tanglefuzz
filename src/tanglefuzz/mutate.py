@@ -1147,6 +1147,7 @@ def load_module(source: str, like: str, *, tag: str = "") -> types.ModuleType:
         exec(compile(source, filename, "exec"), module.__dict__)
     except BaseException:
         sys.modules.pop(name, None)
+        linecache.cache.pop(filename, None)
         raise
     return module
 

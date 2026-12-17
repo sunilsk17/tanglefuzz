@@ -191,3 +191,16 @@ def test_bad_selection_is_a_usage_error(
         mutation.main(argv)
     assert exc.value.code == 2
     assert message in capsys.readouterr().err
+
+
+def test_a_mutant_that_fails_to_load_leaves_nothing_behind() -> None:
+    import linecache
+    import sys
+
+    from tanglefuzz.mutate import load_module
+
+    before_modules, before_lines = set(sys.modules), set(linecache.cache)
+    with pytest.raises(ZeroDivisionError):
+        load_module("x = 1 / 0\n", "bench.programs.core", tag="broken")
+    assert set(sys.modules) == before_modules
+    assert set(linecache.cache) - before_lines == set()
