@@ -167,8 +167,11 @@ def test_normalize_and_callable_field() -> None:
 def test_cache_is_keyed_by_the_normalize_function_not_its_id() -> None:
     # A freed normalize function's id is often reused by the next one; the cache must
     # not hand the new oracle the reference set built with the old function.
+    def constant(n: int) -> Any:
+        return lambda outcome: {"n": n}
+
     for n in range(20):
-        oracle = OutcomeOracle(plain_locked, normalize=lambda o, n=n: {"n": n})
+        oracle = OutcomeOracle(plain_locked, normalize=constant(n))
         assert oracle.reference(0).runs[0].outcome == {"n": n}
         del oracle
 
