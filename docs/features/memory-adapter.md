@@ -77,7 +77,7 @@ and writes it back, and from applications that rewrite a memory (search, LLM, up
 | [#6515](https://github.com/mem0ai/mem0/issues/6515) hash-dedup TOCTOU in `add()` makes duplicates (open, 2026-07-22) | open | `duplicate_add` (async), `duplicate_add_threads` (sync) | yes: two identical adds store "Likes coffee" twice; G-single on the scope key. Also with plain `asyncio.gather` (repro). |
 | [#8254](https://github.com/mem0ai/mem0/issues/8254) concurrent partial updates restore stale text / lose metadata (open, 2026-12-08) | open | `partial_updates` (async), `partial_updates_threads` (sync) | yes: G-single lost update on the memory; the text update is undone or the metadata dropped. |
 | [#8252](https://github.com/mem0ai/mem0/issues/8252) FAISS concurrent inserts swap ids (open, 2026-12-08) | open | `faiss_insert_swap` (sync, FAISS race points) | yes: a search for one memory returns the other. Thread mode only. |
-| Concurrent `update()` of one memory on FAISS raises `ValueError` (`Vector ... not found` from the FAISS store, or `Memory with id ... not found` from `update()`, depending on where the other update lands) | no matching issue found (searched "FAISS update not found concurrent", "faiss thread safe", ...) | `partial_updates_threads`; repro part 2 | yes: FAISS `update` is `delete` then `insert` with no lock; the other update finds the memory missing in between. With stock `AsyncMemory` and `asyncio.gather` this is what usually happens instead of #8254. Not reported (posting is the owner's call). |
+| Concurrent `update()` of one memory on FAISS raises `ValueError` (`Vector ... not found` from the FAISS store, or `Memory with id ... not found` from `update()`, depending on where the other update lands) | no matching issue found (searched "FAISS update not found concurrent", "faiss thread safe", ...) | `partial_updates_threads`; repro part 2 | yes: FAISS `update` is `delete` then `insert` with no lock; the other update finds the memory missing in between. With stock `AsyncMemory` and `asyncio.gather` this is what usually happens instead of #8254. Not yet reported upstream. |
 
 Generic program `profile_lost_update`: two agents each add a complementary fact about
 Alice by rewriting her profile memory (search, scripted LLM merge, `update`). Every serial
@@ -122,7 +122,7 @@ every pipeline race at once; the FAISS swap needs a reordering inside `insert`.
 - A memory built before a run is not gated unless passed to `gate_store`, and only the
   public methods listed above open transactions.
 - Second store: LangMem on LangGraph's `InMemoryStore`, below. LlamaIndex (#23806) was
-  not tried, since LangMem (the first choice) locked cleanly.
+  not tried, since LangMem locked cleanly with the existing pins.
 
 ## Entity store (mem0 #6243)
 
@@ -130,7 +130,7 @@ every pipeline race at once; the FAISS swap needs a reordering inside `insert`.
 and `_remove_memory_from_entity_store` (sync and async) read an entity row, change its
 `linked_memory_ids` and write it back with no lock. mem0 extracts entities with spaCy.
 spaCy 3.8.21 installs from PyPI, and `en_core_web_sm` 3.8.0 installs from spaCy's GitHub
-release wheel, which is reachable from this environment. Both are pinned in the
+release wheel. Both are pinned in the
 `frameworks` group: the model as a direct URL, which is why it is not in the published
 `memory` extra (PyPI rejects URL dependencies). `uv lock` added only new packages.
 
@@ -168,7 +168,7 @@ tests: `tests/adapters/test_langmem.py`, benchmark entries: framework `langmem` 
 "Memory stores" section of `bench/registry.py`. Stock repro: `repros/langmem_races.py`.
 
 Versions: langmem 0.0.30 (latest PyPI release), trustcall 0.0.39, langgraph 1.3.3,
-langchain-core 1.9.5. Choice (a) of the plan: `langmem==0.0.30` added to the `frameworks`
+langchain-core 1.9.5. Adding `langmem==0.0.30` to the `frameworks`
 group locked with only new packages (anthropic, langchain-anthropic, langchain-openai,
 trustcall, dydantic, tiktoken). langmem imports `orjson` without declaring it (langsmith
 no longer pulls it in), so `orjson` is pinned too. New extra `tanglefuzz[langmem]`

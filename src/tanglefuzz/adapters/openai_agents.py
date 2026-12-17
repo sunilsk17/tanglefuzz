@@ -1,4 +1,4 @@
-"""OpenAI Agents SDK adapter (Classic runner; docs/SCOPE.md, section 5.1).
+"""OpenAI Agents SDK adapter (Classic runner; docs/DESIGN.md, section 2.11).
 
 - :class:`PolicyModel`: a ``Model`` whose output is a deterministic function of the input
   items the agent sent; parks at ``llm.deliver`` before returning. Records which batch

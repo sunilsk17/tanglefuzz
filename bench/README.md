@@ -13,17 +13,21 @@ Each entry in [`registry.py`](registry.py) has:
 - **twin** (where an application-level fix exists): the same program fixed, which must
   never produce a violation. Twins measure false positives.
 
-| group | entries | programs |
-|---|---|---|
-| core | 14 | [`programs/core.py`](programs/core.py): framework-free patterns (lost update, read skew, write skew, tool reordering, double charge, handoff race, resume duplication, long-plan overdraw, stale message list, lost update among noise, revoked approval, cancel before save, early fan-in signal, duplicate memory) |
-| LangGraph | 9 | `tests/adapters/lg_programs.py`; twins in [`programs/lg.py`](programs/lg.py) |
-| OpenAI Agents SDK | 4 | `tests/adapters/oa_programs.py`; twins in [`programs/oa.py`](programs/oa.py) |
-| Agent Framework | 3 | `tests/adapters/maf_programs.py`; twins in [`programs/maf.py`](programs/maf.py) |
-| Google ADK | 6 | `tests/adapters/adk_programs.py` (one twin there) |
-| CrewAI | 2 | `tests/adapters/crew_programs.py`; twin in [`programs/crew.py`](programs/crew.py) |
+| group | entries | twins | programs |
+|---|---|---|---|
+| core | 19 | 19 | [`programs/core.py`](programs/core.py): framework-free patterns (lost update, read skew, write skew, tool reordering, double charge, handoff race, resume duplication, long-plan overdraw, stale message list, lost update among noise, revoked approval, cancel before save, early fan-in signal, duplicate memory, approval applied to the wrong call, budget overdraw, cross-tenant leak, stale cache refresh, cancel racing completion) |
+| LangGraph | 9 | 2 | `tests/adapters/lg_programs.py`; twins in [`programs/lg.py`](programs/lg.py) |
+| OpenAI Agents SDK | 4 | 2 | `tests/adapters/oa_programs.py`; twins in [`programs/oa.py`](programs/oa.py) |
+| Agent Framework | 3 | 3 | `tests/adapters/maf_programs.py`; twins in [`programs/maf.py`](programs/maf.py) |
+| Google ADK | 7 | 2 | `tests/adapters/adk_programs.py` (twins there too) |
+| CrewAI | 3 | 1 | `tests/adapters/crew_programs.py`; twin in [`programs/crew.py`](programs/crew.py) |
+| MCP Python SDK | 6 | 6 | `tests/adapters/mcp_programs.py` (twins there too) |
+| mem0 | 8 | 6 | `tests/adapters/mem0_programs.py` (twins there too) |
+| LangMem | 3 | 3 | `tests/adapters/langmem_programs.py` (twins there too) |
+| **total** | **62** | **44** | |
 
 Framework entries run against the stock framework releases pinned in `pyproject.toml`;
-docs/FINDINGS.md says which upstream issue each one corresponds to.
+[docs/FINDINGS.md](../docs/FINDINGS.md) says which upstream issue each one corresponds to.
 
 ## Running
 

@@ -15,7 +15,7 @@ from typing import Any
 
 
 class GateKind(StrEnum):
-    """Boundary points where a controlled task parks (docs/SCOPE.md, section 4.1)."""
+    """Boundary points where a controlled task parks (docs/DESIGN.md, section 3)."""
 
     LLM_DELIVER = "llm.deliver"
     TOOL_START = "tool.start"

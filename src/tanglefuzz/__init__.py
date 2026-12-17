@@ -1,6 +1,6 @@
 """tanglefuzz: controlled interleaving exploration for multi-agent LLM frameworks.
 
-See docs/SCOPE.md for the design.
+See docs/DESIGN.md for the design.
 """
 
 from tanglefuzz import checkers

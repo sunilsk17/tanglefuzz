@@ -1,4 +1,4 @@
-"""Scheduling strategies (docs/SCOPE.md, section 4.4).
+"""Scheduling strategies (docs/DESIGN.md, section 2.6).
 
 At each quiescent point the controller passes the currently enabled events to
 :meth:`Strategy.choose`, which returns the one to release. A strategy is reset with a

@@ -4,7 +4,7 @@ message from an earlier run.
 Run 1 sends only through branch ``a`` (branch ``b`` sends nothing), so the fan-in to
 ``join`` never fires and keeps ``a``'s message buffered. Run 2 on the same instance then
 delivers ``['a:skip-b', 'a:two', 'b:two']`` to ``join``: one value from run 1. Matches
-the "stale fan-in on a reused workflow" entry for MAF #9849 in docs/SCOPE.md.
+MAF #9849 ("stale fan-in on a reused workflow").
 agent-framework-core 1.20.0, 1.27.0 and 1.28.0 all show it.
 
 Exits 1 if the bug reproduces and 0 if it does not (fixed).

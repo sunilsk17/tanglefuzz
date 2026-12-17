@@ -2,7 +2,7 @@
 
 Thanks for your interest. Bug reports, framework bug repros, new adapters and benchmark
 entries are all welcome. For anything larger than a small fix, please open an issue first
-so we can agree on the approach.
+to agree on the approach.
 
 ## Development setup
 

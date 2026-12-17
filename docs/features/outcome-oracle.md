@@ -1,9 +1,8 @@
 # Outcome-serializability oracle
 
 Status: built (`src/tanglefuzz/serial.py`, tests in `tests/test_serial.py`, evaluation in
-`bench/outcome_eval.py`). This is the sound part of idea 2 ("tiered semantic oracle") of
-`docs/research/directions/Elevating tanglefuzz novel directions.md`: tiers 0 and 1/2.
-No LLM-judge tier is implemented.
+`bench/outcome_eval.py`). It is the sound part of a tiered semantic oracle: tiers 0
+and 1/2 (exact equality and declared commutativity). No LLM-judge tier is implemented.
 
 ## The question
 
@@ -189,7 +188,7 @@ the program declares observable.
 - **Cost is n!.** The core entries have 0 to 6 units, and the 6-unit
   `core-noisy-lost-update` needs 720 serial runs (about 3 s once, then cached). Above
   `max_orders` the set is sampled and soundness is lost. Units with disjoint footprints
-  commute, so partial-order reduction over serial orders (DPOR-style, idea 8) would cut
+  commute, so partial-order reduction over serial orders (DPOR-style) would cut
   this. It is not built.
 - **Seed-dependent programs pay per seed.** Every framework adapter run draws `uuid4`
   values, so its reference set is recomputed for each explored schedule: up to

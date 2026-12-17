@@ -2,8 +2,9 @@
 
 Code: `src/tanglefuzz/mutate.py` (operators, mutant loading), `bench/mutation.py` (the
 evaluation). Tests: `tests/test_mutation.py`. Results: `bench/results/mutation.md` and
-`bench/results/mutation.json`. Origin: transplant #2 in
-`docs/research/horizons/cross-field-transplants.md`.
+`bench/results/mutation.json`. The idea is mutation testing borrowed from
+concurrent-program testing: seed faults that undo synchronization and count how many the
+tester detects.
 
 ## What it measures
 
@@ -21,7 +22,7 @@ All operators work on the stdlib `ast` (`ast.unparse`; no new dependency), one e
 mutant. Only the twin function and the module-level functions it reaches by name are
 mutated.
 
-| operator | edit | transplant sketch |
+| operator | edit | name in the original proposal |
 |---|---|---|
 | `RemoveLock` | `async with lock:` / `with lock:` (any context expression mentioning a lock) -> its body | RemoveLock |
 | `RemoveLockAndTxn` | the same, and also drop the `tf.transaction` blocks inside it | (new) |
@@ -40,7 +41,8 @@ is not a scheduling point (the controller switches only at gates), so the gate i
 makes the race window visible. `route` gates touch everything in the dpor model, so dpor
 never prunes around them.
 
-`ArrivalOrder` from the sketch is not implemented: no twin sorts fan-in results by key.
+An `ArrivalOrder` operator (from the original proposal) is not implemented: no twin sorts
+fan-in results by key.
 `DropReducer` is implemented and tested but applies to no twin, because the LangGraph
 twins build their graphs in `tests/adapters/lg_programs.py`, outside the mutated scope.
 

@@ -9,8 +9,8 @@ scripted LLM and a hash embedder replace the providers. Run:
    ``asyncio.gather``. Each update reads the whole payload and writes it back. On stock
    FAISS the run often raises ``ValueError`` (``Vector ... not found`` or ``Memory with
    id ... not found``) instead: ``AsyncMemory`` runs store calls on worker threads and
-   FAISS ``update`` is ``delete`` then ``insert`` with no lock (not reported upstream as
-   far as we found); that first run is informational. The counted run makes the store's
+   FAISS ``update`` is ``delete`` then ``insert`` with no lock (no matching upstream
+   issue found); that first run is informational. The counted run makes the store's
    calls atomic (one lock, as in the #8254 report) and holds the first update between
    its read and its write until the other update has written, so the stale payload is
    written back on every run and one of the two updates is lost.

@@ -1,4 +1,4 @@
-"""LangGraph / LangChain adapter (docs/SCOPE.md, section 5.1).
+"""LangGraph / LangChain adapter (docs/DESIGN.md, section 2.11).
 
 Public hooks only:
 

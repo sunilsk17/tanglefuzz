@@ -1,8 +1,9 @@
 # Predict-then-confirm: races from one observed run
 
 Status: built. Code: `src/tanglefuzz/predict.py`. Tests: `tests/test_predict.py`.
-Evaluation: `bench/predict_eval.py`, results in `bench/results/predict.md`. This is
-transplant #1 of `docs/research/horizons/cross-field-transplants.md`.
+Evaluation: `bench/predict_eval.py`, results in `bench/results/predict.md`. The idea is
+predictive race analysis, as used for data races in multithreaded programs, applied to
+agent steps.
 
 ## Idea
 
@@ -177,7 +178,7 @@ second reversal.
   such as `core-long-plan-overdraw`'s `invariant`) are found only by luck. Iterating
   prediction on confirmed-benign runs (depth 2) is the obvious extension.
 - Recording spawn and await edges in the controller (`Event.detail["parent"]`,
-  `["awaits"]`, as the transplant sketch proposes) would replace the name-based join
+  `["awaits"]`) would replace the name-based join
   heuristic and remove the LangGraph infeasibles. That needs a controller change, which
   this feature avoided.
 - No commutativity specification (MCP `readOnlyHint` and so on): two tools never

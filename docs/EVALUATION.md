@@ -3,7 +3,7 @@
 Runs from 16 Dec 2026 (ADK, #8039 and CrewAI #7332 entries, RQ3 and RQ5 added later the same day) on one cloud container (Python 3.13, the framework versions
 pinned in `pyproject.toml`, CrewAI in its own environment). All runs use scripted
 models and virtual time; no API calls. Raw outputs are in `bench/results/`; the
-benchmark is described in `bench/README.md`. Research questions follow SCOPE section 6.
+benchmark is described in `bench/README.md`. The research questions are numbered RQ1 to RQ7.
 
 ## Setup
 
@@ -105,7 +105,7 @@ Observations:
 ## PCT ablation: change points from observed schedule length
 
 PCT draws its change points from the first *k* steps. With a fixed *k* = 100 (the
-textbook bound, far above the 1 to 63 steps our runs take), most change points fall
+textbook bound, far above the 1 to 63 steps these runs take), most change points fall
 after the run ends and PCT degenerates to running agents one after another. tanglefuzz
 now sets *k* to the longest schedule seen so far in the exploration (10 before the
 first), as the PCT paper suggests. On the 14 core entries (`bench/results/pct-ablation.md`):
@@ -132,7 +132,7 @@ time would make the ratio meaningless (the retry, latency and timeout entries).
   scheduling step, highest for the 38- and 51-step entries.
 - Throughput: about 75 to 500 framework schedules per second on one core.
 
-All well under the SCOPE target of 5x for framework programs.
+All well under the 5x overhead target set for framework programs.
 
 ## RQ3: does schedule control beat stress testing?
 
@@ -220,7 +220,7 @@ environment):
 
 ## Not done yet
 
-- **RQ6** (do found bugs survive real LLMs): skipped by the owner's decision. Every
+- **RQ6** (do found bugs survive real LLMs): not run. Every
   result here comes from scripted models.
 - **RQ7** (task-outcome impact study): stretch goal.
 - Elle cross-check of the dependency-graph checker; external validity runs over each
@@ -228,7 +228,7 @@ environment):
 
 ## Threats to validity
 
-- The benchmark is ours: small programs written to contain one bug each, and twins
+- The benchmark was written for this project: small programs written to contain one bug each, and twins
   fixed by the obvious means (a lock, one call per turn, a fresh workflow). Real bugs
   can be deeper. The framework entries mirror upstream issues, but on scripted models.
 - 1,000 schedules per cell are enough to rank the strategies on these entries; they do

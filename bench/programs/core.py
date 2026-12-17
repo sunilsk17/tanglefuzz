@@ -1,4 +1,4 @@
-"""Framework-free agent programs: the anomaly patterns of docs/SCOPE.md section 8.
+"""Framework-free agent programs: the anomaly patterns of docs/DESIGN.md section 4.
 
 Each agent step is an "LLM call" (an ``llm.deliver`` gate) between reads and writes of
 shared state, which is how real agents hold a snapshot for seconds. Every bug program

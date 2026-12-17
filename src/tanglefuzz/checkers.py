@@ -1,4 +1,4 @@
-"""History checkers (docs/SCOPE.md, section 4.6).
+"""History checkers (docs/DESIGN.md, sections 2.9 and 4).
 
 Every checker takes a :class:`~tanglefuzz.events.History` and returns a list of
 :class:`Violation`. Because tanglefuzz records every write with a unique id in the order

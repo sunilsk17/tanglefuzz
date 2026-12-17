@@ -27,7 +27,7 @@ class Entry:
     id: str
     framework: str  # "core", "langgraph", "openai-agents", "agent-framework", "adk", "crewai",
     # "mcp", "mem0", "langmem"
-    anomaly: str  # the class from docs/SCOPE.md section 8
+    anomaly: str  # the anomaly class (docs/DESIGN.md, section 4)
     bug: str  # module:function
     kinds: frozenset[str]  # any of these in a schedule's violations = bug found
     twin: str | None = None
