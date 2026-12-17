@@ -229,6 +229,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.merge:
         return _merge(args.merge, args.md_out, args.json_out)
     strategies = [s for s in args.strategies.split(",") if s]
+    known = {**STRATEGIES, **ABLATIONS, **SEARCH}
+    for strategy in strategies:
+        name, _, level = strategy.partition("@")
+        if name not in known or (level and level not in GATE_LEVELS):
+            parser.error(f"unknown strategy {strategy!r}; known: {', '.join(known)}")
+    if not any(entry.id.startswith(args.only) for entry in ENTRIES):
+        parser.error(f"--only {args.only!r} matches no entry")
     cells: list[Cell] = []
     skipped: dict[str, str] = {}
     for entry in ENTRIES:

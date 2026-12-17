@@ -90,3 +90,16 @@ def test_rates_count_the_schedules_that_ran() -> None:
     assert cell.schedules < 500
     assert cell.twin_schedules < 500
     assert 0 < cell.hits <= cell.schedules
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [(["--only", "no-such-entry"], "no entry"), (["--strategies", "nope"], "unknown strategy")],
+)
+def test_evaluate_bad_selection_is_a_usage_error(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        evaluate.main(argv)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err

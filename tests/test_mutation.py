@@ -175,3 +175,19 @@ def test_classify_crash_rules() -> None:
 )  # fmt: skip
 def test_families(kind: str, family: str) -> None:
     assert mutation.family(kind) == family
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--only", "no-such-entry"], "no twin"),
+        (["--operators", "NoSuchOperator"], "unknown operator"),
+    ],
+)
+def test_bad_selection_is_a_usage_error(
+    argv: list[str], message: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        mutation.main(argv)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err

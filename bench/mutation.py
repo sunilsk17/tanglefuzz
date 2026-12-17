@@ -473,6 +473,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     config = Config(args.seeds, args.schedules, args.dpor_schedules, not args.no_outcome)
     names = tuple(n for n in args.operators.split(",") if n)
+    known = {op.name for op in mutate.OPERATORS}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        parser.error(f"unknown operator(s) {', '.join(unknown)}; known: {', '.join(sorted(known))}")
     operators = [mutate.operator(n) for n in names]
 
     started = time.perf_counter()
@@ -494,6 +498,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 after = m.site.after.replace("\n", " / ")
                 print(f"{m.id:45} {m.site.function}:{m.site.lineno}  {after[:80]}")
         jobs.extend((entry.id, k, config, names) for k in range(len(found)))
+    if not twins:
+        parser.error(f"--only {args.only!r} matches no twin")
     if args.list:
         return 0
 
