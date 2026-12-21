@@ -9,7 +9,7 @@ first run that does, and the wall time. Entries that sleep on real time get
 
 Usage::
 
-    python -m bench.stress_eval [--runs 200] [--jitter 0.001] [--markdown out.md]
+    python -m bench.stress_eval [--runs 200] [--jitter 0.001] [--timeout 60] [--markdown out.md]
 """
 
 from __future__ import annotations
@@ -34,6 +34,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=200)
     parser.add_argument("--slow-runs", type=int, default=20)
     parser.add_argument("--jitter", type=float, default=0.001)
+    parser.add_argument(
+        "--timeout", type=float, default=60.0, help="wall-clock limit per run, in seconds"
+    )
     parser.add_argument("--only", default="")
     parser.add_argument("--controlled", default="bench/results/all.json")
     parser.add_argument("--json", dest="json_out")
@@ -61,7 +64,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         started = time.perf_counter()
         hits: list[int] = []
         for seed in range(runs):
-            result = run_stress(program, seed=seed, jitter=args.jitter, checks=_checks(entry))
+            result = run_stress(
+                program,
+                seed=seed,
+                jitter=args.jitter,
+                checks=_checks(entry),
+                timeout=args.timeout,
+            )
             if {v.kind for v in result.violations} & entry.kinds:
                 hits.append(seed)
         seconds = time.perf_counter() - started

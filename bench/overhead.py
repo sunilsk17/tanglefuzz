@@ -31,7 +31,18 @@ from tanglefuzz.explore import Env
 from .evaluate import load
 from .registry import ENTRIES
 
-REAL_SLEEPS = {"core-retry-double-charge", "lg-toolnode-order-latency", "oa-timeout-lost-effect"}
+# Entries whose stock run waits on real time: retries and latencies, a one-second grace
+# period, or a 30-second wait for an answer the bug never sends.
+REAL_SLEEPS = {
+    "core-retry-double-charge",
+    "core-approval-race",
+    "lg-toolnode-order-latency",
+    "oa-timeout-lost-effect",
+    "mcp-progress-after-result",
+    "mcp-progress-legacy-client",
+    "mcp-cancel-other-id",
+    "mcp-reused-id-http",
+}
 
 
 class _Recorder(ControllerBase):
