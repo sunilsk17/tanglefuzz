@@ -168,10 +168,9 @@ tests: `tests/adapters/test_langmem.py`, benchmark entries: framework `langmem` 
 "Memory stores" section of `bench/registry.py`. Stock repro: `repros/langmem_races.py`.
 
 Versions: langmem 0.0.30 (latest PyPI release), trustcall 0.0.39, langgraph 1.3.3,
-langchain-core 1.9.5. Adding `langmem==0.0.30` to the `frameworks`
-group locked with only new packages (anthropic, langchain-anthropic, langchain-openai,
-trustcall, dydantic, tiktoken). langmem imports `orjson` without declaring it (langsmith
-no longer pulls it in), so `orjson` is pinned too. New extra `tanglefuzz[langmem]`
+langchain-core 1.9.5. Adding `langmem==0.0.30` to the `frameworks` group only adds
+langmem's own dependencies to the lock; no existing pin changes. langmem imports `orjson`
+without declaring it (langsmith no longer pulls it in), so `orjson` is pinned too. New extra `tanglefuzz[langmem]`
 (`langmem`, `orjson`, `langgraph`, `langchain-core`). It does not conflict with CrewAI,
 so no new conflict entry; the existing CrewAI conflict declarations are unchanged and
 `uv lock` succeeds. Upstream facts are from the GitHub search API on 2026-12-16.
