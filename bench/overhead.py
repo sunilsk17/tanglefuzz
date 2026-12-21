@@ -59,10 +59,15 @@ class _Recorder(ControllerBase):
 def stock_run(program: Any) -> float:
     env = Env(_Recorder(tf.Fifo()), random.Random(0))
     started = time.perf_counter()
-    if inspect.iscoroutinefunction(program):
-        asyncio.run(program(env))
-    else:
-        program(env)
+    try:
+        if inspect.iscoroutinefunction(program):
+            asyncio.run(program(env))
+        else:
+            program(env)
+    except Exception:
+        # A bug program may crash on the stock schedule (that can be its bug). The run
+        # still counts; ending early only makes the stock time, and so the ratio, smaller.
+        pass
     return time.perf_counter() - started
 
 

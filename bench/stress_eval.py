@@ -38,7 +38,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--timeout", type=float, default=60.0, help="wall-clock limit per run, in seconds"
     )
     parser.add_argument("--only", default="")
-    parser.add_argument("--controlled", default="bench/results/all.json")
+    parser.add_argument(
+        "--controlled",
+        nargs="+",
+        default=["bench/results/all.json", "bench/results/crewai.json"],
+        help="bench.evaluate --json outputs to compare with",
+    )
     parser.add_argument("--json", dest="json_out")
     parser.add_argument("--markdown", dest="md_out")
     parser.add_argument("--merge", nargs="+", metavar="JSON", help="combine --json outputs")
@@ -85,11 +90,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{entry.id:28} {len(hits):4}/{runs} first {row['first']} ({seconds:.1f}s)",
               file=sys.stderr)  # fmt: skip
 
-    try:
-        with open(args.controlled) as fh:
-            cells = json.load(fh)["cells"]
-    except FileNotFoundError:
-        cells = []
+    cells: list[dict[str, Any]] = []
+    for path in args.controlled:
+        try:
+            with open(path) as fh:
+                cells += json.load(fh)["cells"]
+        except FileNotFoundError:
+            pass
     hit = {(c["entry"], c["strategy"]): c["hits"] / c["schedules"] for c in cells}
 
     def pct(x: float | None) -> str:
@@ -98,7 +105,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     lines = [
         f"Stress mode: up to {args.jitter * 1e3:g} ms of random delay at every gate, "
         f"{args.runs} runs per entry ({args.slow_runs} for entries that sleep on real "
-        "time). Controlled columns: per-schedule hit rate from bench/results/all.md.",
+        "time). Controlled columns: per-schedule hit rate from "
+        f"{' and '.join(args.controlled)}.",
         "",
         "| entry | stress hit rate | first hit | wall time (s) | FIFO | random | POS |",
         "|---|---|---|---|---|---|---|",
