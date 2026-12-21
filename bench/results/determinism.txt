@@ -12,6 +12,11 @@ core-approval-revoked        20/20 failing schedules replay identically
 core-cancel-lost-effect      6/6 failing schedules replay identically
 core-early-signal-fan-in     22/22 failing schedules replay identically
 core-duplicate-memory        31/31 failing schedules replay identically
+core-approval-race           14/14 failing schedules replay identically
+core-budget-fan-out          45/45 failing schedules replay identically
+core-tenant-transport-leak   25/25 failing schedules replay identically
+core-session-cache-regression 13/13 failing schedules replay identically
+core-cancel-race             8/8 failing schedules replay identically
 lg-toolnode-order            50/50 failing schedules replay identically
 lg-toolnode-order-sync       44/44 failing schedules replay identically
 lg-toolnode-order-latency    50/50 failing schedules replay identically
@@ -35,10 +40,27 @@ adk-tool-order               41/41 failing schedules replay identically
 adk-tool-counter             33/33 failing schedules replay identically
 adk-parallel-agents          14/14 failing schedules replay identically
 adk-workflow-join-loop       24/24 failing schedules replay identically
-total: 1219/1219
+mcp-progress-after-result    29/29 failing schedules replay identically
+mcp-cancel-other-id          50/50 failing schedules replay identically
+mcp-reused-id-http           37/37 failing schedules replay identically
+mcp-tool-counter             9/9 failing schedules replay identically
+mcp-tool-counter-client      11/11 failing schedules replay identically
+mcp-progress-legacy-client   30/30 failing schedules replay identically
+mem0-duplicate-add           19/19 failing schedules replay identically
+mem0-duplicate-add-threads   18/18 failing schedules replay identically
+mem0-partial-updates         23/23 failing schedules replay identically
+mem0-partial-updates-threads 25/25 failing schedules replay identically
+mem0-profile-lost-update     15/15 failing schedules replay identically
+mem0-faiss-insert-swap       8/8 failing schedules replay identically
+mem0-entity-upsert           24/24 failing schedules replay identically
+mem0-entity-remove           21/21 failing schedules replay identically
+langmem-profile-lost-update  32/32 failing schedules replay identically
+langmem-cold-start-duplicates 29/29 failing schedules replay identically
+langmem-delete-resurrected   21/21 failing schedules replay identically
+total: 1725/1725
 crew-parallel-listeners      17/17 failing schedules replay identically
 crew-async-same-agent        48/48 failing schedules replay identically
 crew-failed-async-sibling    30/30 failing schedules replay identically
 total: 95/95
 
-combined total: 1314/1314 (1219 default environment + 95 CrewAI environment)
+combined total: 1820/1820 (1725 default environment + 95 CrewAI environment)
