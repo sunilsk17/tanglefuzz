@@ -1,8 +1,11 @@
 # Outcome-serializability oracle
 
-Status: built (`src/tanglefuzz/serial.py`, tests in `tests/test_serial.py`, evaluation in
-`bench/outcome_eval.py`). It is the sound part of a tiered semantic oracle: tiers 0
-and 1/2 (exact equality and declared commutativity). No LLM-judge tier is implemented.
+Code: `src/tanglefuzz/serial.py`. Tests: `tests/test_serial.py`. Evaluation:
+`bench/outcome_eval.py`.
+
+The oracle compares outcomes by exact equality, optionally after declared
+normalization and commutativity (tiers 0 to 2 below). It does not use a model to judge
+whether two outcomes are equivalent.
 
 ## The question
 
@@ -129,10 +132,9 @@ differing paths are shown.
   "summary": len}` compares the field at a dotted path as a multiset, as a set, or by a
   normal form. `equivalent(a, b)` replaces equality altogether: it gets normalised
   outcomes, and the closest-outcome search still uses the diff.
-- **Semantic tier (not built):** an LLM judge for free-text fields would only be an
-  opt-in `equivalent=` hook supplied by the user. It would be asked in both argument
-  orders and would only ever *widen* equivalence. tanglefuzz makes no model calls, and
-  its verdicts would not be sound.
+- **Free-text fields:** tanglefuzz makes no model calls. A user who wants a model to
+  judge free-text equivalence can pass it as `equivalent=`. Such a judge only ever
+  *widens* equivalence, and its verdicts are not sound.
 
 ### Replay, shrink, repro
 
@@ -203,8 +205,8 @@ the program declares observable.
   of a valid serial order (tools committed in the opposite order, a crash before a
   checkpoint) cannot be found by this oracle. That is by design: the DSG, A6 and ledger
   checkers stay the primary oracles.
-- Stress mode is supported (fixed: `run_stress` now passes the seed to `Env` and takes
-  `outcome_check`). The serial reference is still computed under control. A stress run
+- **Stress mode** is supported (`run_stress(outcome_check=True)`), but the serial
+  reference is still computed under control. A stress run
   is sound against it only for what control pins in both: seeded `random`, `env.rng`
   and `uuid4` are seeded the same way, but `time.time()` is real in stress mode.
   Outcomes that depend on wall-clock time must be normalized away, or the report can be
@@ -215,8 +217,8 @@ the program declares observable.
 
 ### Core entries (AgentSCTBench, framework-free)
 
-All 14 core programs declare an outcome (additive `env.outcome` / `env.observe` lines in
-`bench/programs/core.py`). The oracle ran as the *only* check: no history checkers and
+14 of the 19 core programs declare an outcome (`env.outcome` / `env.observe` lines in
+`bench/programs/core.py`); the five protocol-oracle programs do not. The oracle ran as the *only* check: no history checkers and
 no invariants. POS, 10 explorations x 50 schedules
 (`PYTHONPATH=. python -m bench.outcome_eval --only core- --seeds 10 --schedules 50`,
 output in `bench/results/outcome-core.md`):
@@ -342,5 +344,5 @@ rate. Cost was 0.4 to 61 s per entry, because `uuid4` use makes references per s
 - `src/tanglefuzz/cli.py`: `--outcome-check` on `run`, `replay` and `shrink`.
 - `src/tanglefuzz/shrink.py`: repro scripts keep the outcome check.
 - `src/tanglefuzz/stress.py`: `run_stress(outcome_check=)`.
-- `bench/programs/core.py`: `env.outcome` / `env.observe` declarations (additive).
+- `bench/programs/core.py`: `env.outcome` / `env.observe` declarations.
 - `bench/outcome_eval.py`, `bench/results/outcome-*.md`: the evaluation.

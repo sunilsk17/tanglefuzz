@@ -18,22 +18,22 @@ often only a hand-written user invariant does.
 
 ## Operators
 
-All operators work on the stdlib `ast` (`ast.unparse`; no new dependency), one edit per
+All operators work on the stdlib `ast` (`ast.unparse`; no extra dependency), one edit per
 mutant. Only the twin function and the module-level functions it reaches by name are
 mutated.
 
-| operator | edit | name in the original proposal |
-|---|---|---|
-| `RemoveLock` | `async with lock:` / `with lock:` (any context expression mentioning a lock) -> its body | RemoveLock |
-| `RemoveLockAndTxn` | the same, and also drop the `tf.transaction` blocks inside it | (new) |
-| `SplitRMW` | insert a scheduling point after a read of shared state (or a guard that reads it) when a write follows in the block or its continuation; at the start of `if <reads>: <writes>`; or split one statement that reads and writes (`x = f(x)`, `await s.set(k, await s.get(k) + 1)`) into read, yield, write | WidenRMW |
-| `AliasState` | collapse a key template onto one key (every `f"n:{name}"` in scope becomes `"n:"`, `("stats", who)` becomes `("stats", "shared")`), index a per-key dict with its first key (`d[k]`), or build a repeated `f()` once and share it | AliasState |
-| `Parallelize` | two adjacent awaited calls, or a `for` loop whose body is one awaited call, -> `asyncio.gather` | ParallelizeTools |
-| `DropGuard` | remove `if <membership or shared read>: return/continue`, or turn `if x not in seen: <write>` into `<write>` | DropIdempotencyKey |
-| `ReorderCommitPersist` | move an effect (tool commit, result write, append) after the persist or done-signal statements that follow it | ReorderCommitPersist |
-| `DropShield` | `asyncio.shield(x)` -> `x`; `shield=True` on a cancel scope -> `False` | (new) |
-| `DropReducer` | `Annotated[T, reducer]` -> `T` | DropReducer |
-| `DropTransaction` | **control**: drop a `tf.transaction` block only | |
+| operator | edit |
+|---|---|
+| `RemoveLock` | `async with lock:` / `with lock:` (any context expression mentioning a lock) -> its body |
+| `RemoveLockAndTxn` | the same, and also drop the `tf.transaction` blocks inside it |
+| `SplitRMW` | insert a scheduling point after a read of shared state (or a guard that reads it) when a write follows in the block or its continuation; at the start of `if <reads>: <writes>`; or split one statement that reads and writes (`x = f(x)`, `await s.set(k, await s.get(k) + 1)`) into read, yield, write |
+| `AliasState` | collapse a key template onto one key (every `f"n:{name}"` in scope becomes `"n:"`, `("stats", who)` becomes `("stats", "shared")`), index a per-key dict with its first key (`d[k]`), or build a repeated `f()` once and share it |
+| `Parallelize` | two adjacent awaited calls, or a `for` loop whose body is one awaited call, -> `asyncio.gather` |
+| `DropGuard` | remove `if <membership or shared read>: return/continue`, or turn `if x not in seen: <write>` into `<write>` |
+| `ReorderCommitPersist` | move an effect (tool commit, result write, append) after the persist or done-signal statements that follow it |
+| `DropShield` | `asyncio.shield(x)` -> `x`; `shield=True` on a cancel scope -> `False` |
+| `DropReducer` | `Annotated[T, reducer]` -> `T` |
+| `DropTransaction` | **control**: drop a `tf.transaction` block only |
 
 The scheduling point that `SplitRMW` inserts is `await asyncio.sleep(0)` followed by a
 `route` gate. On a stock loop it is the usual yield. Under tanglefuzz, `sleep(0)` alone
@@ -41,7 +41,7 @@ is not a scheduling point (the controller switches only at gates), so the gate i
 makes the race window visible. `route` gates touch everything in the dpor model, so dpor
 never prunes around them.
 
-An `ArrivalOrder` operator (from the original proposal) is not implemented: no twin sorts
+There is no `ArrivalOrder` operator, because no twin sorts
 fan-in results by key.
 `DropReducer` is implemented and tested but applies to no twin, because the LangGraph
 twins build their graphs in `tests/adapters/lg_programs.py`, outside the mutated scope.
@@ -88,7 +88,7 @@ PYTHONPATH=. uv run python -m bench.mutation --jobs 4 \
 From `bench/results/mutation.md` (16 Dec 2026). 37 twins; 31 have at least one mutant.
 Skipped: 5 twins where no operator applies (`core-tenant-transport-leak`,
 `lg-toolnode-order`, `oa-tool-order`, `maf-tool-order`, `adk-workflow-join-loop`) and
-the CrewAI twin (CrewAI is not installed in the default environment).
+the CrewAI twin, which needs the CrewAI environment.
 
 100 mutants (without the control): **46 killed, 3 survived, 50 equivalent, 1 invalid**.
 Score 94%, raw score 46%.
@@ -158,10 +158,8 @@ Findings:
   `AliasState` mutants are wrong in every order (killed by FIFO, and the outcome oracle
   cannot see them because the serial runs are wrong too). They still measure whether
   some oracle notices, but not search power.
-- **Fixed: a program's KeyError was reported as `schedule-diverged`.** `run_schedule`
-  caught every `LookupError` as a replay divergence. Divergence now raises its own
-  `tf.ScheduleDiverged`, so a `KeyError` or `IndexError` from the program is a `crash`
-  (regression test in `tests/test_core.py`). With the fix, dpor kills all 46 mutants
-  (it was 45: one dpor run had mistaken a program error for its own divergence).
+- **Program errors count as kills.** A `KeyError` or `IndexError` raised by a mutant
+  is reported as a `crash`, distinct from a replay divergence (`tf.ScheduleDiverged`),
+  so a mutant that breaks the program that way is killed rather than discarded.
 - **First-order mutants only**, one edit each, on 31 small twins. Higher-order mutants
   (e.g. `SplitRMW` after `RemoveLock`) are not generated.

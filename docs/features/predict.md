@@ -1,7 +1,7 @@
 # Predict-then-confirm: races from one observed run
 
-Status: built. Code: `src/tanglefuzz/predict.py`. Tests: `tests/test_predict.py`.
-Evaluation: `bench/predict_eval.py`, results in `bench/results/predict.md`. The idea is
+Code: `src/tanglefuzz/predict.py`. Tests: `tests/test_predict.py`. Evaluation:
+`bench/predict_eval.py`, results in `bench/results/predict.md`. The idea is
 predictive race analysis, as used for data races in multithreaded programs, applied to
 agent steps.
 
@@ -110,33 +110,36 @@ For a candidate `(a, b)` at steps `(i, j)`, `Reverse`:
 
 Verdicts: `confirmed-harmful` (the reversal happened and the run has violations),
 `confirmed-benign` (it happened, no violation) and `infeasible` (the prefix did not
-replay, only `a` could run, `b` never appeared, or `b`'s step changed kind). As
-specified, harmful means "the reversed run has violations". When the observed run
+replay, only `a` could run, `b` never appeared, or `b`'s step changed kind). Harmful
+means "the reversed run has violations". When the observed run
 already fails, a reversal that keeps the failure is also harmful; the evaluation
 therefore looks at the entries FIFO misses separately.
 
 ## Results
 
-`PYTHONPATH=. uv run python -m bench.predict_eval --pos-seeds 10 --markdown
-bench/results/predict.md` (52 entries; the three CrewAI entries need their own
-environment and were skipped). Full table in `bench/results/predict.md`.
+```sh
+PYTHONPATH=. uv run python -m bench.predict_eval --pos-seeds 10 \
+    --markdown bench/results/predict.md --json bench/results/predict.json
+```
+
+59 entries; the three CrewAI entries need their own environment. The full table is in
+`bench/results/predict.md`.
 
 | measure | value |
 |---|---|
-| bug confirmed from the FIFO run alone (entry's own kinds) | 49/52 |
-| ... of the 18 entries FIFO itself misses | 17/18 |
-| mean / median replays to the first find | 1.5 / 1 |
-| mean replays to the first find, FIFO misses | 2.0 |
-| POS mean schedules to the first find, same entries (10 x 50) | 2.2 |
-| replays: harmful / benign / infeasible | 566 / 279 / 216 (1061 candidates) |
-| twins with a confirmed-harmful race | 0/36 (256 twin replays) |
-| wall time, all entries and twins, prediction and replays | about 11 s |
+| bug confirmed from the FIFO run alone (entry's own kinds) | 56/59 |
+| ... of the 19 entries FIFO itself misses | 18/19 |
+| mean / median replays to the first find | 1.8 / 1 |
+| mean replays to the first find, FIFO misses | 2.8 |
+| POS mean schedules to the first find, same entries (10 x 50) | 2.3 |
+| replays: harmful / benign / infeasible | 947 / 439 / 224 (1,610 candidates) |
+| twins with a confirmed-harmful race | 0/43 (387 twin replays) |
 
-The entries named in the task:
+Some entries in detail:
 
 | entry | FIFO finds it | predict | POS mean first |
 |---|---|---|---|
-| core-cancel-lost-effect | yes (in this registry FIFO already fails) | no harmful reversal (3 benign): the bug *is* the FIFO order | 4.6 |
+| core-cancel-lost-effect | yes | no harmful reversal (3 benign): the bug *is* the FIFO order | 4.6 |
 | adk-abort-finished-call | no | 2nd replay (the `disable, follow` candidate: deliver, let the tool finish, then abort) | 2.9 |
 | mcp-progress-after-result | no | 14th replay: the race is between two unkeyed `llm.deliver` steps, ranked after 13 benign unkeyed pairs | 2.0 |
 | mem0-faiss-insert-swap | no | 1st replay | 5.0 |
@@ -144,44 +147,50 @@ The entries named in the task:
 The three misses:
 
 - `core-long-plan-overdraw`: 7 harmful reversals, but they show `G2`, not the entry's
-  `invariant` (the overdraw needs one preemption at a specific depth of a long plan, and
-  deduplication keeps only the closest instance of each site pair). The observed FIFO
+  `invariant`. The overdraw needs one preemption at a specific depth of a long plan, and
+  deduplication keeps only the closest instance of each site pair. The observed FIFO
   run already has `G2`.
-- `core-retry-double-charge`: a single task; no candidates. FIFO finds it anyway.
-- `core-cancel-lost-effect`: FIFO already shows the bug; every reversal removes it.
+- `core-retry-double-charge`: a single task, so there are no candidates. FIFO finds it
+  anyway.
+- `core-cancel-lost-effect`: FIFO already shows the bug, and every reversal removes it.
 
 **Number of runs.** Predict needs 1 observed run plus a median of 1 replay to its first
-find; the mean is 1.5 replays against 2.2 POS schedules on the same entries. The gain is
-small on this benchmark because POS already finds most bugs in 1 to 3 schedules. It is
-larger on the entries where POS is slow: `core-session-cache-regression` (1 replay vs
-5.8), `mem0-faiss-insert-swap` (1 vs 5.0), `adk-parallel-agents` (1 vs 4.1),
-`lg-store-counter` (1 vs 4.0). Predict is worse where the harmful race is an unkeyed pair
-ranked late: `mcp-progress-after-result` (14 vs 2.0), `core-write-skew` (3 vs 1.4). Its
-answer is deterministic: no seeds to average over.
+find. On the entries FIFO misses, it needs 2.8 replays on average against 2.3 POS
+schedules, because POS already finds most bugs in 1 to 3 schedules.
 
-**Precision of the HB model.** 216 of 1061 candidates (20%) could not be realized. Most
+- **Faster where POS is slow:** `core-session-cache-regression` (1 replay against 5.8
+  POS schedules), `mem0-faiss-insert-swap` (1 against 5.0), `adk-parallel-agents`
+  (1 against 4.1), `lg-store-counter` (1 against 4.0), `adk-scalar-merge` (1 against
+  3.3) and `core-cancel-race` (1 against 3.2).
+- **Slower where the harmful race is an unkeyed pair ranked late:**
+  `mcp-progress-legacy-client` (17 against 1.9), `mcp-progress-after-result` (14 against
+  2.0) and `core-write-skew` (3 against 1.4).
+
+Its answer is deterministic: there are no seeds to average over, and each report names
+the race it reversed.
+
+**Precision of the HB model.** 224 of 1,610 candidates (14%) could not be realized. Most
 are in LangGraph programs (`lg-hitl-resume` 75/108, `lg-sync-durability-order` 50/95):
 a super-step barrier is run by a task without gates, so a node of the next super-step
-looks concurrent with the tool calls of the previous one. 279 candidates (26%) reversed
+looks concurrent with the tool calls of the previous one. 439 candidates (27%) reversed
 without a violation: the races are real but benign, or harmful only together with a
 second reversal.
 
-**False positives.** None: no twin has a confirmed-harmful race in 256 replays.
+**False positives.** None: no twin has a confirmed-harmful race in 387 replays.
 
-## Limitations and next steps
+## Limitations
 
-- Unkeyed gates dominate the candidate count: 883 of the 1061 bug-program candidates
-  are `unkeyed` (74 `tool-order`, 65 `rw-conflict`, 35 `ww-conflict`, 4 `disable`). An adapter key for an
-  agent's message list, or a "pure LLM call" flag, would remove most of them, as it
-  would for `dpor`.
-- One reversal per candidate: bugs that need two races reversed together (deep bugs
+- **Unkeyed gates dominate the candidate count.** 1,401 of the 1,610 bug-program
+  candidates are `unkeyed`; the rest are 83 `tool-order`, 80 `rw-conflict`, 42
+  `ww-conflict` and 4 `disable`. An adapter key for an agent's message list, or a "pure
+  LLM call" flag, would remove most of them, as it would for `dpor`.
+- **One reversal per candidate.** Bugs that need two races reversed together (deep bugs
   such as `core-long-plan-overdraw`'s `invariant`) are found only by luck. Iterating
-  prediction on confirmed-benign runs (depth 2) is the obvious extension.
-- Recording spawn and await edges in the controller (`Event.detail["parent"]`,
-  `["awaits"]`) would replace the name-based join
-  heuristic and remove the LangGraph infeasibles. That needs a controller change, which
-  this feature avoided.
-- No commutativity specification (MCP `readOnlyHint` and so on): two tools never
+  prediction on confirmed-benign runs (depth 2) would cover them.
+- **Joins are inferred from names.** The controller does not record spawn and await
+  edges, so the HB relation joins tasks by a name-based heuristic. Recording them
+  (`Event.detail["parent"]`, `["awaits"]`) would remove the LangGraph infeasibles.
+- **No commutativity specification** (MCP `readOnlyHint` and so on): two tools never
   commute.
-- Thread mode works (the mem0 `-threads` entries are found), but its join edges are not
-  recorded; only "enabled-by" orders threads.
+- **Thread mode** works (the mem0 `-threads` entries are found), but its join edges are
+  not recorded; only "enabled-by" orders threads.

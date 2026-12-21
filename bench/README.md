@@ -33,25 +33,41 @@ Framework entries run against the stock framework releases pinned in `pyproject.
 
 ```sh
 PYTHONPATH=. uv run python -m bench.evaluate --seeds 20 --schedules 50 \
-    --json bench/results/main.json --markdown bench/results/main.md
+    --json all.json --markdown all.md
 ```
 
-`--merge A.json B.json` combines earlier `--json` outputs into one table (later files win per cell). `--only PREFIX` picks entries by id, `--strategies` picks strategies (`fifo`, `random`,
-`pct-d2`, `pct-d3`, `pos`, and the ablations `pct-d2-k100`, `pct-d3-k100`), and
-`--no-twins` skips the twins. `python -m bench.stress_eval` runs the stress-mode baseline (RQ3), and a strategy name
-with a gate level, such as `pos@llm`, `pos@tools` or `pos@state`, keeps only those gate
-kinds as scheduling points (RQ5). The CrewAI entries need the CrewAI environment:
+Options:
+
+- `--only PREFIX` picks entries by id.
+- `--strategies` picks strategies: `fifo`, `random`, `pct-d2`, `pct-d3`, `pos`, `dpor`,
+  `dpor-local`, `dfs` and `cover`, plus the ablations `pct-d2-k100` and `pct-d3-k100`.
+  A strategy name with a gate level, such as `pos@llm`, `pos@tools` or `pos@state`,
+  keeps only those gate kinds as scheduling points.
+- `--no-twins` skips the twins.
+- `--merge A.json B.json` combines earlier `--json` outputs into one table (later files
+  win per cell).
+
+The CrewAI entries need the CrewAI environment:
 
 ```sh
 PYTHONPATH=. UV_PROJECT_ENVIRONMENT=.venv-crewai uv run --no-default-groups \
-    --group dev --group crewai python -m bench.evaluate --only crew
+    --group dev --group crewai python -m bench.evaluate --only crew --json crewai.json
 ```
 
 Each cell of the output reports, over the explorations: the share that found the bug,
 the mean number of schedules until the first find, and the share of all schedules that
 show the bug. The exit code is 1 if any twin produced a violation.
 
-`python bench/crash_8039.py` crashes a LangGraph run at every saver call and checks the resumed state (the #8039 recovery question).
+Other scripts, each with `--help`:
+
+- `bench.determinism`: replays every failing schedule and checks it replays identically.
+- `bench.stress_eval`: the stress-mode baseline.
+- `bench.overhead`: the cost of a controlled schedule against a stock run.
+- `bench.outcome_eval`: the outcome-serializability oracle on its own.
+- `bench.predict_eval`: predict-then-confirm from one observed run.
+- `bench.mutation`: concurrency mutation analysis over the fixed twins.
+- `bench/crash_8039.py`: crashes a LangGraph run at every saver call and checks the
+  resumed state (the #8039 recovery question).
 
 Results from the last run are in [`results/`](results/) and discussed in
 [docs/EVALUATION.md](../docs/EVALUATION.md).

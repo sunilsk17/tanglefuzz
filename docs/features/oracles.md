@@ -1,6 +1,8 @@
 # Protocol oracles
 
-Five checker families for the agent bug hot spots of 2026. Each is a `Checker`
+Five checker families for properties that multi-agent systems commonly break:
+session consistency, human approvals, budgets, tenant isolation and request/response
+protocols. Each is a `Checker`
 (`History -> list[Violation]`) in `src/tanglefuzz/checkers.py` with its own violation
 kinds. Each one only looks at ops written by its own recording helpers or carrying its
 own tags, so it reports nothing on histories that do not use them.
@@ -9,7 +11,7 @@ own tags, so it reports nothing on histories that do not use them.
 |---|---|
 | `checkers.SAFETY_CHECKS` | `approval_integrity`, `budget_invariant`, `tenant_isolation`, `request_response` |
 | `checkers.PROTOCOL_CHECKS` | `session_guarantees` + `SAFETY_CHECKS` |
-| `checkers.DEFAULT_CHECKS` | the existing defaults + `SAFETY_CHECKS` |
+| `checkers.DEFAULT_CHECKS` | the history checkers (dependency graph, stale reads, effect ledger) + `SAFETY_CHECKS` |
 | `checkers.ALL_CHECKS` | `DEFAULT_CHECKS` + `tool_effect_order` + `session_guarantees` |
 
 **Why the defaults include the safety checks:** each is a single linear pass. Each fires
@@ -17,15 +19,15 @@ only on ops that a program records on purpose (approvals, budgets, tenant tags,
 requests), and none of these properties is ever weakened on purpose.
 
 **Why session guarantees are opt-in:** read-your-writes, monotonic reads, monotonic
-writes and writes-follow-reads are consistency levels that many stores give up by design, for example per-superstep
-snapshots or eventually consistent memory. A program asks for them with
+writes and writes-follow-reads are consistency levels that many stores give up by
+design, for example per-superstep snapshots or eventually consistent memory. A program asks for them with
 `checks=ALL_CHECKS` or `env.check(checkers.session_guarantees)`.
 
 ## Recording API
 
-New `Op` fields: `session` and `tenant`, both optional and serialized only when set.
-`ControllerBase.read`, `write`, `tool_start`, `tool_commit` and the new helpers below
-copy the current tags into each op.
+`Op` has two optional fields, `session` and `tenant`, serialized only when set.
+`ControllerBase.read`, `write`, `tool_start`, `tool_commit` and the helpers below copy
+the current tags into each op.
 
 | helper | records |
 |---|---|
@@ -144,7 +146,7 @@ Motivation: MCP CVE-2026-25536 (cross-client response leaks), Semantic Kernel #1
 
 Requests are identified by `(conn, id)`. Each recording helper takes an optional `conn`
 (connection, client or transport) that scopes ids, so two connections may both use
-JSON-RPC id 1. Ids recorded without `conn` share one global scope, as before.
+JSON-RPC id 1. Ids recorded without `conn` share one global scope.
 `tenant_isolation` matches responses to requests by the same `(conn, id)`. For each
 request:
 
@@ -160,8 +162,8 @@ If a cancel was sent but not acknowledged, the request may get zero responses or
 
 ## Benchmark programs
 
-Five bug/twin pairs were added to `bench/programs/core.py` and registered in the core
-section of `bench/registry.py`. None of them uses a framework.
+Five bug/twin pairs in `bench/programs/core.py`, registered in the core section of
+`bench/registry.py`, exercise the oracles. None of them uses a framework.
 
 | entry | bug | twin (fix) | kinds |
 |---|---|---|---|
@@ -173,26 +175,21 @@ section of `bench/registry.py`. None of them uses a framework.
 
 ## Results
 
-Command: `PYTHONPATH=. uv run python -m bench.evaluate --only core --seeds 5 --schedules 50`.
-Each cell shows found rate / mean first failing schedule / hit rate.
+From the full benchmark run (`bench/results/all.md`, 20 explorations x 50 schedules
+per cell). Each cell shows found rate / mean first failing schedule / hit rate.
 
 | entry | fifo | random | pct-d2 | pct-d3 | pos | twin FP |
 |---|---|---|---|---|---|---|
-| core-approval-race | 100% / 1.0 / 100% | 100% / 2.4 / 48% | 100% / 4.0 / 31% | 100% / 3.4 / 37% | 100% / 2.0 / 28% | 0% |
-| core-budget-fan-out | 100% / 1.0 / 100% | 100% / 1.0 / 96% | 100% / 2.8 / 42% | 100% / 1.4 / 73% | 100% / 1.2 / 86% | 0% |
-| core-tenant-transport-leak | 100% / 1.0 / 100% | 100% / 1.0 / 65% | 100% / 2.2 / 24% | 100% / 3.8 / 34% | 100% / 3.0 / 44% | 0% |
-| core-session-cache-regression | 0% / - / 0% | 100% / 3.8 / 26% | 0% / - / 0% | 100% / 17.6 / 5% | 100% / 4.2 / 19% | 0% |
-| core-cancel-race | 0% / - / 0% | 100% / 4.0 / 26% | 100% / 6.0 / 13% | 100% / 3.0 / 26% | 100% / 2.6 / 13% | 0% |
+| core-approval-race | 100% / 1.0 / 100% | 100% / 1.7 / 51% | 100% / 3.7 / 30% | 100% / 3.3 / 36% | 100% / 2.6 / 34% | 0% |
+| core-budget-fan-out | 100% / 1.0 / 100% | 100% / 1.0 / 97% | 100% / 2.2 / 44% | 100% / 1.6 / 72% | 100% / 1.2 / 85% | 0% |
+| core-tenant-transport-leak | 100% / 1.0 / 100% | 100% / 1.6 / 66% | 100% / 5.5 / 24% | 100% / 3.5 / 37% | 100% / 2.4 / 47% | 0% |
+| core-session-cache-regression | 0% / - / 0% | 100% / 3.5 / 24% | 0% / - / 0% | 85% / 14.6 / 4% | 100% / 5.0 / 17% | 0% |
+| core-cancel-race | 0% / - / 0% | 100% / 3.6 / 27% | 100% / 8.4 / 14% | 100% / 5.2 / 21% | 100% / 4.3 / 17% | 0% |
 
-The run covered all 19 core entries.
-
-- **Twins:** no false positives for any strategy (0/4750 twin schedules per strategy).
-- **Existing 14 entries:** results unchanged.
-- **Other frameworks:** the LangGraph, OpenAI Agents, Agent Framework and ADK entries
-  still have 0% twin FP with `pos`, 2 seeds x 20 schedules. CrewAI is not installed
-  here.
-- **New checkers on old programs:** `PROTOCOL_CHECKS` reports nothing on any bug or twin
-  program of the 14 older core entries (840 schedules).
+- **Twins:** no false positives for any strategy.
+- **Silent elsewhere:** `PROTOCOL_CHECKS` reports nothing on the bug or twin programs of
+  the other 14 core entries (840 schedules), and the safety checks, which are on by
+  default, report nothing on any twin of the benchmark.
 
 Kinds seen over 100 `pos` schedules per bug program:
 
@@ -204,25 +201,23 @@ Kinds seen over 100 `pos` schedules per bug program:
 | `memory_cache_regression` | session-read-your-writes (17), session-monotonic-reads (8) |
 | `cancel_race` | rpc-response-after-cancel (15) |
 
-The approval, session and cancel bugs are invisible to the older checkers. The budget
-and transport bugs are also cycles in the dependency graph. There, the new oracles name
+The approval, session and cancel bugs are invisible to the history checkers. The budget
+and transport bugs are also cycles in the dependency graph. There, the oracles name
 the property that broke (overdraw, leak) rather than the cycle shape, and they need no
 hand-written `env.invariant`.
 
 ## Limitations
 
-- **Per-key sessions:** all four session guarantees are checked, per key (monotonic
-  writes and writes-follow-reads are fixed). Cross-key forms are not checked, because
-  histories do not record which writes a replica held (see "Why per key" above).
-  Monotonic writes and writes-follow-reads need `write_issued` to see an install order
-  that differs from the issue order.
+- **Per-key sessions:** the session guarantees are checked per key. Cross-key forms are
+  not checked, because histories do not record which writes a replica held (see "Why
+  per key" above). Monotonic writes and writes-follow-reads need `write_issued` to see
+  an install order that differs from the issue order.
 - **Execution point:** approval checks treat the first `tool` op of a call as its
   execution, so programs must record `tool_start` (or `tool_commit`) for gated calls.
-- **Budget balances:** every recorded balance must add up (fixed: only the last one
-  used to). The cost is that a program must record a debit and the balance that reflects
-  it in one step. A balance read while another agent's debit is in flight is reported as
-  a mismatch if that debit was already recorded.
-- **Request ids:** ids can be scoped by connection with `conn` (fixed). Ids recorded
-  without `conn` are still global strings.
-- **Thread mode:** controlled threads inherit the session and tenant tags (fixed).
-  Threads in stress mode, and threads started by uncontrolled threads, do not.
+- **Budget balances:** every recorded balance must add up, so a program must record a
+  debit and the balance that reflects it in one step. A balance read while another
+  agent's debit is in flight is reported as a mismatch if that debit was already
+  recorded.
+- **Request ids:** ids recorded without `conn` are global strings.
+- **Thread mode:** controlled threads inherit the session and tenant tags. Threads in
+  stress mode, and threads started by uncontrolled threads, do not.
