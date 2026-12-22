@@ -3,7 +3,7 @@
 All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-22
 
 First public version.
 
@@ -49,3 +49,5 @@ First public version.
 - **Documentation**: design (`docs/DESIGN.md`), findings and reproduced upstream bugs
   (`docs/FINDINGS.md`, `docs/BUGS.md`), the strategy evaluation (`docs/EVALUATION.md`)
   and feature notes (`docs/features/`).
+
+[0.1.0]: https://github.com/sunilsk17/tanglefuzz/releases/tag/v0.1.0

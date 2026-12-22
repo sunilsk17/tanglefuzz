@@ -12,6 +12,8 @@ authors:
 repository-code: "https://github.com/sunilsk17/tanglefuzz"
 url: "https://github.com/sunilsk17/tanglefuzz"
 license: Apache-2.0
+version: 0.1.0
+date-released: "2026-12-22"
 keywords:
   - concurrency testing
   - multi-agent systems
